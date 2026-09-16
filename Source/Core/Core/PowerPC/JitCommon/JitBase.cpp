@@ -247,6 +247,13 @@ void JitBase::ProtectStack()
     return;
   }
 
+#ifdef __SWITCH__
+  // Horizon cannot reprotect thread stacks, so BL pushes check a limit instead.
+  const uintptr_t lowest_limit = stack_base_addr + SAFE_STACK_SIZE;
+  const uintptr_t budget_limit =
+      stack_middle_addr > BLR_STACK_BUDGET ? stack_middle_addr - BLR_STACK_BUDGET : 0;
+  m_ppc_state.blr_stack_limit = reinterpret_cast<u8*>(std::max(lowest_limit, budget_limit));
+#else
   m_stack_guard = reinterpret_cast<u8*>(stack_guard_addr);
   if (!Common::ReadProtectMemory(m_stack_guard, GUARD_SIZE))
   {
