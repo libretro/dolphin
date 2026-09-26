@@ -1387,7 +1387,7 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
           js.fifoWriteAddresses.TestBit(prev_address / sizeof(UGeckoInstruction));
 
       if (jo.optimizeGatherPipe &&
-          (js.fifoBytesSinceCheck >= GPFifo::GATHER_PIPE_SIZE || js.mustCheckFifo))
+          (js.fifoBytesSinceCheck >= GPFifo::GATHER_PIPE_JIT_FLUSH_SIZE || js.mustCheckFifo))
       {
         js.fifoBytesSinceCheck = 0;
         js.mustCheckFifo = false;
