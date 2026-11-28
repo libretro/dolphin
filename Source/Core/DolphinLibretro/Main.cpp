@@ -1,4 +1,5 @@
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <libretro.h>
@@ -578,7 +579,9 @@ size_t retro_serialize_size(void)
   if (system.IsDualCoreMode())
     ar->SetPassthrough(false);
 
-  return size;
+  constexpr size_t SERIALIZE_HEADROOM = 64 * 1024 * 1024;
+  Libretro::g_serialize_size = std::max(Libretro::g_serialize_size, size + SERIALIZE_HEADROOM);
+  return Libretro::g_serialize_size;
 }
 
 bool retro_serialize(void* data, size_t size)
@@ -596,9 +599,11 @@ bool retro_serialize(void* data, size_t size)
   if (!was_cpu)
     Core::DeclareAsCPUThread();
 
+  bool fits = false;
   Core::RunOnCPUThread(Core::System::GetInstance(), [&] {
     PointerWrap p((u8**)&data, size, PointerWrap::Mode::Write);
     State::DoState(Core::System::GetInstance(), p);
+    fits = p.IsWriteMode();
   }, true);
 
   if (!was_cpu)
@@ -607,7 +612,9 @@ bool retro_serialize(void* data, size_t size)
   if (system.IsDualCoreMode())
     ar->SetPassthrough(false);
 
-  return true;
+  if (!fits)
+    ERROR_LOG_FMT(CORE, "Savestate doesn't fit in {} bytes", size);
+  return fits;
 }
 
 bool retro_unserialize(const void* data, size_t size)
@@ -625,9 +632,11 @@ bool retro_unserialize(const void* data, size_t size)
   if (!was_cpu)
     Core::DeclareAsCPUThread();
 
+  bool complete = false;
   Core::RunOnCPUThread(Core::System::GetInstance(), [&] {
     PointerWrap p((u8**)&data, size, PointerWrap::Mode::Read);
     State::DoState(Core::System::GetInstance(), p);
+    complete = p.IsReadMode();
   }, true);
 
   if (!was_cpu)
@@ -636,7 +645,9 @@ bool retro_unserialize(const void* data, size_t size)
   if (system.IsDualCoreMode())
     ar->SetPassthrough(false);
 
-  return true;
+  if (!complete)
+    ERROR_LOG_FMT(CORE, "Savestate is incomplete or from another version");
+  return complete;
 }
 
 unsigned retro_get_region()
