@@ -285,12 +285,14 @@ void ContextReset(void)
       ERROR_LOG_FMT(VIDEO, "Failed to get HW rendering interface!");
       return;
     }
+
     if (vulkan->interface_version != RETRO_HW_RENDER_INTERFACE_VULKAN_VERSION)
     {
       ERROR_LOG_FMT(VIDEO, "HW render interface mismatch, expected {}, got {}",
                 RETRO_HW_RENDER_INTERFACE_VULKAN_VERSION, vulkan->interface_version);
       return;
     }
+
     Vk::SetHWRenderInterface(vulkan);
 
     int efbScale = Libretro::Options::GetCached<int>(
@@ -682,21 +684,20 @@ static bool CreateDeviceInternal(
 {
   assert(g_video_backend->GetConfigName() == "Vulkan");
 
-#if !defined(__SWITCH2__)
-  Vulkan::LoadVulkanLibrary();
+#if defined(__SWITCH2__)
+  // The frontend owns the Vulkan runtime
+  Vulkan::SetFrontendGetInstanceProcAddr(get_instance_proc_addr);
 #endif
 
-  Init(instance, gpu, surface, get_instance_proc_addr, required_device_extensions,
-       num_required_device_extensions, required_device_layers, num_required_device_layers,
-       required_features, create_device_wrapper, opaque);
-
-#if defined(__SWITCH2__)
   if (!Vulkan::LoadVulkanLibrary())
   {
     ERROR_LOG_FMT(VIDEO, "Failed to load frontend Vulkan module functions.");
     return false;
   }
-#endif
+
+  Init(instance, gpu, surface, get_instance_proc_addr, required_device_extensions,
+       num_required_device_extensions, required_device_layers, num_required_device_layers,
+       required_features, create_device_wrapper, opaque);
 
   if (!Vulkan::LoadVulkanInstanceFunctions(instance))
   {

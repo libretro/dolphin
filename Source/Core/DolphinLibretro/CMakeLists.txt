@@ -43,6 +43,14 @@ if(NOT MSVC AND NOT CLANG AND NOT NINTENDO_SWITCH2)
    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--no-undefined")
 endif()
 
+# Required for Switch 2 in particular as otherwise exports vulkan symbols
+# Apple uses -exported_symbols_list instead
+if(NOT MSVC AND NOT APPLE)
+  target_link_options(dolphin_libretro PRIVATE
+    "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/link.T"
+  )
+endif()
+
 if(MSVC)
 	set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} /DELAYLOAD:OpenGL32.dll /DELAYLOAD:DInput8.dll")
 	target_link_libraries(dolphin_libretro PRIVATE
