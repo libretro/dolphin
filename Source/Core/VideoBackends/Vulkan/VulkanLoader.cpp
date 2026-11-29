@@ -41,6 +41,17 @@ static void ResetVulkanLibraryFunctionPointers()
 
 static Common::DynamicLibrary s_vulkan_module;
 
+#if defined(__LIBRETRO__) && defined(__SWITCH2__)
+static PFN_vkGetInstanceProcAddr s_frontend_gipa = nullptr;
+
+void SetFrontendGetInstanceProcAddr(PFN_vkGetInstanceProcAddr gipa)
+{
+  DEBUG_LOG_FMT(VIDEO, "Setting frontend Vulkan get instance proc addr {}",
+    fmt::ptr(reinterpret_cast<void*>(gipa)));
+  s_frontend_gipa = gipa;
+}
+#endif
+
 static bool OpenVulkanLibrary(bool force_system_library)
 {
 #if defined(__APPLE__) && !defined(__LIBRETRO__)
@@ -95,20 +106,15 @@ static bool OpenVulkanLibrary(bool force_system_library)
 bool LoadVulkanLibrary(bool force_system_library)
 {
 #if defined(__LIBRETRO__) && defined(__SWITCH2__)
-  // The libretro negotiation callback supplies the frontend's Vulkan resolver.
-  if (!vkGetInstanceProcAddr)
+  if (!s_frontend_gipa)
+  {
+    ERROR_LOG_FMT(VIDEO, "Vulkan: frontend vkGetInstanceProcAddr not set");
     return false;
-
-#define VULKAN_MODULE_ENTRY_POINT(name, required) \
-  if (!name) \
-    name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(VK_NULL_HANDLE, #name)); \
-  if (required && !name) \
-    return false;
-#include "VideoBackends/Vulkan/VulkanEntryPoints.inl"
-#undef VULKAN_MODULE_ENTRY_POINT
+  }
 
   return true;
-#else
+#endif
+
   if (!s_vulkan_module.IsOpen() && !OpenVulkanLibrary(force_system_library))
     return false;
 
@@ -124,11 +130,15 @@ bool LoadVulkanLibrary(bool force_system_library)
 #undef VULKAN_MODULE_ENTRY_POINT
 
   return true;
-#endif
 }
 
 void UnloadVulkanLibrary()
 {
+#if defined(__LIBRETRO__) && defined(__SWITCH2__)
+  s_frontend_gipa = nullptr;
+  return;
+#endif
+
   s_vulkan_module.Close();
   if (!s_vulkan_module.IsOpen())
     ResetVulkanLibraryFunctionPointers();
