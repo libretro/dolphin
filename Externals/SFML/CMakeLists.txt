@@ -30,7 +30,7 @@ target_compile_definitions(sfml-system PUBLIC SFML_STATIC)
 target_include_directories(sfml-system PUBLIC SFML/include PRIVATE SFML/src)
 target_include_directories(sfml-network PUBLIC SFML/include PRIVATE SFML/src)
 
-if(LIBRETRO AND SWITCH2)
+if(LIBRETRO AND NINTENDO_SWITCH2)
   set(sfml_config "${CMAKE_CURRENT_SOURCE_DIR}/SFML/include/SFML/Config.hpp")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${sfml_config}")
   file(READ "${sfml_config}" sfml_config_contents)

@@ -39,7 +39,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "Clang")
    set(CLANG 1)
 endif()
 
-if(NOT MSVC AND NOT CLANG AND NOT SWITCH2)
+if(NOT MSVC AND NOT CLANG AND NOT NINTENDO_SWITCH2)
    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--no-undefined")
 endif()
 
@@ -93,7 +93,7 @@ if(APPLE)
   )
 endif()
 
-if(SWITCH2)
+if(NINTENDO_SWITCH2)
   set_target_properties(dolphin_libretro PROPERTIES
     OUTPUT_NAME "dolphin_libretro_libounce"
     SUFFIX ".elf"
@@ -104,6 +104,7 @@ if(SWITCH2)
     "-Wl,-soname,dolphin_libretro_libounce.nro"
   )
 
+  file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/nro")
   ounce_create_library_nro(
     dolphin_libretro
     OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/nro"

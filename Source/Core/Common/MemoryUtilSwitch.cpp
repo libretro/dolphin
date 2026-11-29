@@ -44,6 +44,7 @@ CodeAllocation* FindCode(void* ptr, size_t size)
 
 [[noreturn]] void JitFailure(const char* operation, Result result)
 {
+  // e.g. Switch 2 JIT allocation failed: 00004759
   PanicAlertFmt("Switch 2 JIT {} failed: {:08x}", operation, result);
   std::abort();
 }
@@ -64,6 +65,7 @@ void* AllocateExecutableMemory(size_t size)
     {
       allocation.state.store(0, std::memory_order_release);
       JitFailure("allocation", result);
+      break;
     }
 
     if (allocation.code.type != JitType_CodeMemory &&
