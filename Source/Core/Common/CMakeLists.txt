@@ -225,13 +225,13 @@ elseif(HAIKU)
   target_link_libraries(common PRIVATE be GL)
 endif()
 
-if(LIBRETRO AND SWITCH2)
+if(LIBRETRO AND NINTENDO_SWITCH2)
   target_sources(common PRIVATE MemoryUtilSwitch.cpp MemArenaSwitch.cpp Logging/ConsoleListenerNix.cpp)
 else()
   target_sources(common PRIVATE MemoryUtil.cpp)
 endif()
 
-if(LIBRETRO AND SWITCH2)
+if(LIBRETRO AND NINTENDO_SWITCH2)
 elseif(ANDROID)
   target_sources(common PRIVATE
     Logging/ConsoleListenerDroid.cpp
