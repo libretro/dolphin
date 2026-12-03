@@ -691,8 +691,11 @@ static bool CreateDeviceInternal(
 
   if (!Vulkan::LoadVulkanLibrary())
   {
+    // ignore this on apple
+#ifndef __APPLE__
     ERROR_LOG_FMT(VIDEO, "Failed to load frontend Vulkan module functions.");
     return false;
+#endif
   }
 
   Init(instance, gpu, surface, get_instance_proc_addr, required_device_extensions,
