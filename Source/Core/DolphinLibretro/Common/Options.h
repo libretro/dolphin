@@ -303,6 +303,7 @@ namespace gfx_hacks {
   constexpr const char EFB_EMULATE_FORMAT_CHANGES[] = "dolphin_efb_emulate_format_changes";
   constexpr const char VERTEX_ROUNDING[] = "dolphin_vertex_rounding";
   constexpr const char VI_SKIP[] = "dolphin_vi_skip";
+  constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
   constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";
 #ifdef __APPLE__
   constexpr const char NO_MIPMAPPING[] = "dolphin_no_mipmapping";

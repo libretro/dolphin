@@ -611,6 +611,16 @@ bool retro_load_game(const struct retro_game_info* game)
                  Libretro::GetOption<bool>(gfx_hacks::VERTEX_ROUNDING, /*def=*/false));
   Config::SetBase(Config::GFX_HACK_VI_SKIP,
                  Libretro::GetOption<bool>(gfx_hacks::VI_SKIP, /*def=*/false));
+  // Game INIs live in higher config layers than Base, so they would win over the options above.
+  // The CurrentRun layer outranks them and is cleared when emulation stops.
+  if (Libretro::GetOption<bool>(gfx_hacks::OVERRIDE_GAME_HACKS, /*def=*/false))
+  {
+    Config::SetCurrent(Config::GFX_HACK_EFB_ACCESS_ENABLE,
+                       Config::GetBase(Config::GFX_HACK_EFB_ACCESS_ENABLE));
+    Config::SetCurrent(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM,
+                       Config::GetBase(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM));
+    Config::SetCurrent(Config::GFX_HACK_VI_SKIP, Config::GetBase(Config::GFX_HACK_VI_SKIP));
+  }
   Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
                  Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
   #ifdef __APPLE__

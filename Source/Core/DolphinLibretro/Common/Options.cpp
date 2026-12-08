@@ -1467,6 +1467,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
     "disabled"
   },
   {
+    Libretro::Options::gfx_hacks::OVERRIDE_GAME_HACKS,
+    "Graphics > Hacks > Ignore Per-Game Hack Settings",
+    "Ignore Per-Game Hack Settings",
+    "Keep the EFB Access, EFB to Texture and VI Skip choices above even when a game's INI asks otherwise. Faster on weak hardware, but effects that depend on them can break (e.g. Wind Waker's Picto Box and sun glare).",
+    nullptr,
+    CATEGORY_GFX_HACKS,
+    {
+      { "disabled", nullptr },
+      { "enabled",  nullptr },
+      { nullptr, nullptr }
+    },
+    "disabled"
+  },
+  {
     Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
     "Graphics > Hacks > Fast Texture Sampling",
     "Fast Texture Sampling",
