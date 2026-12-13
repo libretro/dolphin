@@ -290,10 +290,6 @@ bool retro_load_game(const struct retro_game_info* game)
   else
     sys_dir = "dolphin-emu" DIR_SEP "Sys";
 
-  using namespace Libretro::Options;
-  Libretro::Options::Init();
-  Libretro::VFile::Init();
-
 #ifdef ANDROID
   static bool sysdir_set = false;
 
@@ -311,6 +307,7 @@ bool retro_load_game(const struct retro_game_info* game)
   UICommon::Init();
   Libretro::Log::Init();
 
+  using namespace Libretro::Options;
 
 #ifdef HAS_LIBMGBA
   if (Libretro::GBPlayer_active)
