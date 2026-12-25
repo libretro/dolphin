@@ -2,10 +2,6 @@
 	path = Externals/Qt
 	url = https://github.com/dolphin-emu/ext-win-qt.git
 	shallow = true
-[submodule "Externals/mGBA/mgba"]
-	path = Externals/mGBA/mgba
-	url = https://github.com/mgba-emu/mgba.git
-	shallow = true
 [submodule "Externals/FFmpeg-bin"]
 	path = Externals/FFmpeg-bin
 	url = https://github.com/dolphin-emu/ext-win-ffmpeg.git
@@ -33,10 +29,6 @@
 [submodule "Externals/VulkanMemoryAllocator"]
 	path = Externals/VulkanMemoryAllocator
 	url = https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git
-	shallow = true
-[submodule "Externals/cubeb/cubeb"]
-	path = Externals/cubeb/cubeb
-	url = https://github.com/mozilla/cubeb.git
 	shallow = true
 [submodule "Externals/implot/implot"]
 	path = Externals/implot/implot

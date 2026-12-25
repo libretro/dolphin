@@ -5,6 +5,7 @@
 #include <utility>
 #include <libretro.h>
 
+#include "AudioCommon/Microphone.h"
 #include "Common/Common.h"
 #include "Common/CommonPaths.h"
 #include "Common/CommonTypes.h"
@@ -2024,7 +2025,7 @@ void poll_microphone()
   if (system.IsWii() && (s_wii_speak_enabled || s_logi_microphone_enabled))
   {
     for (auto* mic : Libretro::Input::g_active_microphones)
-      mic->PollRetroArchMic();
+      mic->PollLibretroMic();
   }
   else if(s_gc_mic_enabled)
   {

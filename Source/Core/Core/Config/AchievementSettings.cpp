@@ -28,6 +28,9 @@ const Info<bool> RA_DISCORD_PRESENCE_ENABLED{
     {System::Achievements, "Achievements", "DiscordPresenceEnabled"}, false};
 const Info<bool> RA_PROGRESS_ENABLED{{System::Achievements, "Achievements", "ProgressEnabled"},
                                      false};
+const Info<bool> RA_SOUND_ENABLED{{System::Achievements, "Achievements", "SoundFeedback"}, true};
+const Info<int> RA_RICH_PRESENCE_INTERVAL{
+    {System::Achievements, "Achievements", "RichPresenceUpdateInterval"}, 10};
 }  // namespace Config
 
 #endif  // USE_RETRO_ACHIEVEMENTS

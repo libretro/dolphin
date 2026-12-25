@@ -60,5 +60,3 @@ if(LIBRETRO AND NINTENDO_SWITCH2)
 endif()
 
 target_link_libraries(sfml-network PUBLIC sfml-system)
-dolphin_disable_warnings(sfml-network)
-dolphin_disable_warnings(sfml-system)
