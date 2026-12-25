@@ -349,11 +349,12 @@ bool JitArm64::HandleFastmemFault(SContext* ctx)
   u8* fastmem_area_start = entry_it->fast_access_start;
   u8* fastmem_area_end = entry_it->fast_access_end;
 
-  const Common::ScopedJITPageWriteAndNoExecute enable_jit_page_writes;
+  const Common::ScopedJITPageWriteAndNoExecute enable_jit_page_writes(GetRegionPtr());
   ARM64XEmitter emitter(fastmem_area_start, fastmem_area_end);
 
   // specific libretro modification
   emitter.SetWritableRegionDiff(GetWritableRegionDiff());
+  // end specific libretro modification
 
   emitter.BL(entry_it->slow_access_code);
 

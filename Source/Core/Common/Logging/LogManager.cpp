@@ -75,7 +75,7 @@ void GenericLogFmtImpl(LogLevel level, LogType type, const char* file, int line,
 static consteval size_t GetPathCutOffPoint()
 {
   constexpr std::string_view pattern =
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(__MINGW32__)
       "Common\\Logging\\LogManager.cpp";
 #else
       "Common/Logging/LogManager.cpp";
