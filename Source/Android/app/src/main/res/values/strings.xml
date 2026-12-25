@@ -71,6 +71,7 @@
     <string name="graphics_settings">Graphics Settings</string>
     <string name="gcpad_settings">GameCube Input</string>
     <string name="wiimote_settings">Wii Input</string>
+    <string name="hotkey_settings">Hotkeys</string>
 
     <!-- General Preference Fragment -->
     <string name="general_submenu">General</string>
@@ -630,6 +631,7 @@ It can efficiently compress both junk data and encrypted Wii data.
     <string name="emulation_screenshot">Take Screenshot</string>
     <string name="emulation_savestate">Save State</string>
     <string name="emulation_loadstate">Load State</string>
+    <string name="emulation_reset">Reset Emulation</string>
     <string name="emulation_exit">Exit Emulation</string>
     <string name="emulation_state_slot">Slot %1$d\n\n%2$s</string>
     <string name="emulation_state_slot_empty">Slot %1$d\n\nEmpty</string>
@@ -993,6 +995,7 @@ It can efficiently compress both junk data and encrypted Wii data.
     <string name="achievements_leaderboard_tracker_enabled">Show Leaderboard Tracker</string>
     <string name="achievements_challenge_indicators_enabled">Show Challenge Indicators</string>
     <string name="achievements_progress_enabled">Enable Progress Notifications</string>
+    <string name="achievements_sound_enabled">Play Sounds for Notifications</string>
     <string name="achievements_username">Username</string>
     <string name="achievements_password">Password</string>
     <string name="achievements_login">Log In</string>
@@ -1047,6 +1050,9 @@ It can efficiently compress both junk data and encrypted Wii data.
     <string name="netplay_game_digest_match">The hashes match</string>
     <string name="netplay_game_digest_mismatch">The hashes do not match</string>
     <string name="netplay_game_digest_close">Close</string>
+    <string name="netplay_checksum">Checksum</string>
+    <string name="netplay_checksum_current_game">Current game</string>
+    <string name="netplay_checksum_sd_card">SD Card</string>
     <string name="netplay_host_port_label">Port</string>
     <string name="netplay_use_upnp">Forward port (UPnP)</string>
     <string name="netplay_host_address_label">Join info</string>

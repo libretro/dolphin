@@ -207,14 +207,21 @@ bool ElfReader::LoadIntoMemory(Core::System& system, bool only_in_mem1) const
       else
         writeAddr = p->p_vaddr;  // LMA is empty, fall back to VMA
 
-      const u8* src = GetSegmentPtr(i);
+      const u32 offset = p->p_offset;
       u32 srcSize = p->p_filesz;
       u32 dstSize = p->p_memsz;
 
-      if (only_in_mem1 && writeAddr >= memory.GetRamSizeReal())
+      // writeAddr may be a virtual address at this point, so compare the physical address.
+      if (only_in_mem1 && (writeAddr & 0x3FFFFFFF) >= memory.GetRamSizeReal())
         continue;
 
-      memory.CopyToEmu(writeAddr, src, srcSize);
+      if (offset > m_bytes.size() || srcSize > m_bytes.size() - offset)
+      {
+        ERROR_LOG_FMT(BOOT, "ELF segment out of bounds.");
+        return false;
+      }
+
+      memory.CopyToEmu(writeAddr, GetPtr(offset), srcSize);
       if (srcSize < dstSize)
         memory.Memset(writeAddr + srcSize, 0, dstSize - srcSize);  // zero out bss
 

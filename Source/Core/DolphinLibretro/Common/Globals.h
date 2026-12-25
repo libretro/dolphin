@@ -6,7 +6,11 @@
 
 #include "Core/ActionReplay.h"
 #include "Core/GeckoCode.h"
-#include "Core/IOS/USB/Emulated/Microphone.h"
+
+namespace AudioCommon
+{
+class Microphone;
+}
 
 namespace Libretro
 {
@@ -22,7 +26,7 @@ namespace Input
 extern retro_microphone_interface g_microphone_interface;
 extern bool g_has_microphone_support;
 extern bool g_gc_mic_button[4];
-extern std::vector<IOS::HLE::USB::Microphone*> g_active_microphones;
+extern std::vector<AudioCommon::Microphone*> g_active_microphones;
 } // namespace Input
 
 namespace Video

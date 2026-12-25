@@ -215,6 +215,7 @@ object NativeLibrary {
      * There should only ever be one EmulationActivity instantiated.
      */
     @JvmStatic
+    @Keep
     fun getEmulationActivity(): EmulationActivity? = emulationActivityRef.get()
 
     @JvmStatic
@@ -365,6 +366,9 @@ object NativeLibrary {
 
     @JvmStatic
     external fun PauseEmulation(overrideAchievementRestrictions: Boolean)
+
+    @JvmStatic
+    external fun ResetEmulation()
 
     @JvmStatic
     external fun StopEmulation()

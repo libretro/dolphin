@@ -29,6 +29,7 @@
 #include "Core/Config/MainSettings.h"
 #include "Core/Config/WiimoteSettings.h"
 #include "Core/Core.h"
+#include "Core/HW/SI/SI_Device.h"
 #include "Core/HW/Wiimote.h"
 #include "Core/System.h"
 #include "DolphinQt/Config/ConfigControls/ConfigBool.h"
@@ -111,7 +112,24 @@ void AudioPane::CreateWidgets()
     translated_backends.reserve(backends.size());
     for (const std::string& backend : backends)
     {
-      translated_backends.emplace_back(tr(backend.c_str()), QString::fromStdString(backend));
+      const auto translated_backend_name = tr(backend.c_str());
+      translated_backends.emplace_back(translated_backend_name, QString::fromStdString(backend));
+
+#ifdef HAVE_CUBEB
+      if (backend == BACKEND_CUBEB)
+      {
+        // Add additional lines for each Cubeb backend.
+        // e.g. "Cubeb (WASAPI)"
+        for (const auto cubeb_backend : CubebUtils::GetBackendNames())
+        {
+          translated_backends.emplace_back(
+              QString::fromLatin1("%1 (%2)").arg(
+                  translated_backend_name,
+                  QString::fromUtf8(CubebUtils::GetCubebBackendDisplayName(cubeb_backend))),
+              QString::fromStdString(fmt::format("{}/{}", backend, cubeb_backend)));
+        }
+      }
+#endif
     }
     m_backend_combo = new ConfigStringChoice(translated_backends, Config::MAIN_AUDIO_BACKEND);
   }
@@ -208,8 +226,11 @@ void AudioPane::CreateWidgets()
   playback_layout->setRowStretch(4, 1);
   playback_box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
-  // Wiimote Audio Routing
 #ifdef HAVE_CUBEB
+  // Widgets just get an empty list for now. OnBackendChanged loads the real list.
+  const std::array<std::string, 0> output_devices;
+
+  // Wiimote Audio Routing
   m_wiimote_routing_box = new QGroupBox(tr("Wii Remote Audio Routing"));
   auto* wiimote_routing_layout = new QVBoxLayout;
   m_wiimote_routing_box->setLayout(wiimote_routing_layout);
@@ -217,12 +238,6 @@ void AudioPane::CreateWidgets()
   m_wiimote_routing_enable = new ConfigBool(tr("Enable Wii Remote Audio Routing"),
                                             Config::MAIN_WIIMOTE_AUDIO_ROUTING_ENABLED);
   wiimote_routing_layout->addWidget(m_wiimote_routing_enable);
-
-  // Build device list once for all wiimote dropdowns
-  std::vector<std::pair<QString, QString>> output_devices;
-  output_devices.emplace_back(tr("Default Device"), QStringLiteral(""));
-  for (const auto& [id, name] : CubebUtils::ListOutputDevices())
-    output_devices.emplace_back(QString::fromStdString(name), QString::fromStdString(id));
 
   for (std::size_t i = 0; i < 4; ++i)
   {
@@ -240,6 +255,32 @@ void AudioPane::CreateWidgets()
 
     wiimote_routing_layout->addWidget(row_widget);
   }
+
+  // GBA Audio Routing
+  m_gba_routing_box = new QGroupBox(tr("GBA Audio Routing"));
+  auto* gba_routing_layout = new QVBoxLayout;
+  m_gba_routing_box->setLayout(gba_routing_layout);
+
+  m_gba_routing_enable =
+      new ConfigBool(tr("Enable GBA Audio Routing"), Config::MAIN_GBA_AUDIO_ROUTING_ENABLED);
+  gba_routing_layout->addWidget(m_gba_routing_enable);
+
+  for (std::size_t i = 0; i < Config::GBA_SPEAKER_COUNT; ++i)
+  {
+    auto* row_widget = new QWidget;
+    auto* row_layout = new QHBoxLayout(row_widget);
+    row_layout->setContentsMargins(0, 0, 0, 0);
+
+    m_gba_output_enable[i] =
+        new ConfigBool(tr("GBA %1").arg(i + 1), Config::MAIN_GBA_AUDIO_OUTPUT_ENABLED[i]);
+    m_gba_output_device[i] =
+        new ConfigStringChoice(output_devices, Config::MAIN_GBA_AUDIO_OUTPUT_DEVICE[i]);
+
+    row_layout->addWidget(m_gba_output_enable[i]);
+    row_layout->addWidget(m_gba_output_device[i], 1);
+
+    gba_routing_layout->addWidget(row_widget);
+  }
 #endif
 
   auto* const main_vbox_layout = new QVBoxLayout;
@@ -249,6 +290,7 @@ void AudioPane::CreateWidgets()
   main_vbox_layout->addWidget(playback_box);
 #ifdef HAVE_CUBEB
   main_vbox_layout->addWidget(m_wiimote_routing_box);
+  main_vbox_layout->addWidget(m_gba_routing_box);
 #endif
 
   m_main_layout = new QHBoxLayout;
@@ -276,15 +318,25 @@ void AudioPane::ConnectWidgets()
 #ifdef HAVE_CUBEB
   connect(m_wiimote_routing_enable, &ConfigBool::toggled, this,
           [this](bool) { UpdateWiimoteRoutingEnabled(); });
+  connect(m_gba_routing_enable, &ConfigBool::toggled, this,
+          [this](bool) { UpdateGBARoutingEnabled(); });
   for (std::size_t i = 0; i < 4; ++i)
   {
     connect(m_wiimote_output_enable[i], &ConfigBool::toggled, this,
             [this](bool) { UpdateWiimoteRoutingEnabled(); });
   }
+  for (std::size_t i = 0; i < Config::GBA_SPEAKER_COUNT; ++i)
+  {
+    connect(m_gba_output_enable[i], &ConfigBool::toggled, this,
+            [this](bool) { UpdateGBARoutingEnabled(); });
+  }
   // Also react to external config changes: wiimote source type, speaker data, BT passthrough.
   connect(&Settings::Instance(), &Settings::ConfigChanged, this,
           &AudioPane::UpdateWiimoteRoutingEnabled);
+  connect(&Settings::Instance(), &Settings::ConfigChanged, this,
+          &AudioPane::UpdateGBARoutingEnabled);
   UpdateWiimoteRoutingEnabled();
+  UpdateGBARoutingEnabled();
 #endif
 }
 
@@ -300,6 +352,8 @@ void AudioPane::OnDspChanged()
 
 void AudioPane::OnBackendChanged()
 {
+  Settings::Instance().AudioBackendChanged();
+
   OnDspChanged();
 
   const auto backend = Config::Get(Config::MAIN_AUDIO_BACKEND);
@@ -321,6 +375,25 @@ void AudioPane::OnBackendChanged()
 
 #ifdef HAVE_CUBEB
   UpdateWiimoteRoutingEnabled();
+  UpdateGBARoutingEnabled();
+
+  // Update GBA/Wiimote audio routing device lists.
+  std::vector<std::pair<QString, QString>> output_devices;
+  output_devices.emplace_back(QObject::tr("Default Device"), QStringLiteral(""));
+
+  // TODO: It may make sense to update this list when physical devices are added/removed.
+  // Maybe just update the combobox when it's clicked on ?
+
+  if (AudioCommon::IsCubebBackend(Config::Get(Config::MAIN_AUDIO_BACKEND)))
+  {
+    for (const auto& [id, name] : CubebUtils::ListOutputDevices())
+      output_devices.emplace_back(QString::fromStdString(name), QString::fromStdString(id));
+  }
+
+  for (auto* const wiimote : m_wiimote_output_device)
+    wiimote->SetOptions(output_devices);
+  for (auto* const gba : m_gba_output_device)
+    gba->SetOptions(output_devices);
 #endif
 }
 
@@ -349,6 +422,7 @@ void AudioPane::OnEmulationStateChanged(bool running)
 
 #ifdef HAVE_CUBEB
   UpdateWiimoteRoutingEnabled();
+  UpdateGBARoutingEnabled();
 #endif
 }
 
@@ -359,7 +433,7 @@ void AudioPane::UpdateWiimoteRoutingEnabled()
     return;
 
   const bool running = Core::GetState(Core::System::GetInstance()) != Core::State::Uninitialized;
-  const bool is_cubeb = Config::Get(Config::MAIN_AUDIO_BACKEND) == BACKEND_CUBEB;
+  const bool is_cubeb = AudioCommon::IsCubebBackend(Config::Get(Config::MAIN_AUDIO_BACKEND));
   const bool speaker_enabled = Config::Get(Config::MAIN_WIIMOTE_ENABLE_SPEAKER);
   const bool bt_passthrough = Config::Get(Config::MAIN_BLUETOOTH_PASSTHROUGH_ENABLED);
 
@@ -379,6 +453,33 @@ void AudioPane::UpdateWiimoteRoutingEnabled()
     m_wiimote_output_enable[i]->setEnabled(routing_on && is_emulated);
     m_wiimote_output_device[i]->setEnabled(routing_on && is_emulated &&
                                            m_wiimote_output_enable[i]->isChecked());
+  }
+#endif
+}
+
+void AudioPane::UpdateGBARoutingEnabled()
+{
+#ifdef HAVE_CUBEB
+  if (!m_gba_routing_box)
+    return;
+
+  const bool running = Core::GetState(Core::System::GetInstance()) != Core::State::Uninitialized;
+  const bool is_cubeb = AudioCommon::IsCubebBackend(Config::Get(Config::MAIN_AUDIO_BACKEND));
+  const bool group_usable = !running && is_cubeb;
+
+  m_gba_routing_enable->setEnabled(group_usable);
+
+  const bool routing_on = group_usable && m_gba_routing_enable->isChecked();
+
+  for (std::size_t i = 0; i < Config::GBA_SPEAKER_COUNT; ++i)
+  {
+    const u32 device_type = Config::Get(Config::GetInfoForSIDevice(static_cast<u32>(i)));
+    const bool is_gba_connected = static_cast<SerialInterface::SIDevices>(device_type) ==
+                                  SerialInterface::SIDEVICE_GC_GBA_EMULATED;
+
+    m_gba_output_enable[i]->setEnabled(routing_on && is_gba_connected);
+    m_gba_output_device[i]->setEnabled(routing_on && is_gba_connected &&
+                                       m_gba_output_enable[i]->isChecked());
   }
 #endif
 }
@@ -491,6 +592,31 @@ void AudioPane::AddDescriptions()
       m_wiimote_output_enable[i]->SetDescription(tr(TR_WIIMOTE_OUTPUT_ENABLE_DESCRIPTION));
       m_wiimote_output_device[i]->SetTitle(tr("Wii Remote %1").arg(i + 1));
       m_wiimote_output_device[i]->SetDescription(tr(TR_WIIMOTE_OUTPUT_DEVICE_DESCRIPTION));
+    }
+  }
+
+  static const char TR_GBA_ROUTING_DESCRIPTION[] =
+      QT_TR_NOOP("Routes each GBA's speaker audio to a separate audio output device. "
+                 "This setting cannot be changed while emulation is active."
+                 "<br><br>This setting is disabled when an audio backend other than "
+                 "Cubeb is selected."
+                 "<br><br><dolphin_emphasis>If unsure, leave this unchecked.</dolphin_emphasis>");
+  static const char TR_GBA_OUTPUT_ENABLE_DESCRIPTION[] =
+      QT_TR_NOOP("Enables routing this GBA's speaker audio to a separate output device.");
+  static const char TR_GBA_OUTPUT_DEVICE_DESCRIPTION[] =
+      QT_TR_NOOP("Selects the audio output device for this GBA's speaker audio."
+                 "<br><br>This setting is disabled when this port is not set to GBA "
+                 "(Integrated).");
+
+  if (m_gba_routing_box)
+  {
+    m_gba_routing_enable->SetTitle(tr("Enable GBA Audio Routing"));
+    m_gba_routing_enable->SetDescription(tr(TR_GBA_ROUTING_DESCRIPTION));
+    for (std::size_t i = 0; i < Config::GBA_SPEAKER_COUNT; ++i)
+    {
+      m_gba_output_enable[i]->SetDescription(tr(TR_GBA_OUTPUT_ENABLE_DESCRIPTION));
+      m_gba_output_device[i]->SetTitle(tr("GBA %1").arg(i + 1));
+      m_gba_output_device[i]->SetDescription(tr(TR_GBA_OUTPUT_DEVICE_DESCRIPTION));
     }
   }
 #endif
