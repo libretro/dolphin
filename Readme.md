@@ -1,3 +1,23 @@
+# **Libretro notice** #
+
+This is a the libretro fork of the Dolphin emulator. It will always aim to based on upstream with specific libretro additions only.
+
+## Before creating bug reports:
+
+* Update Retroarch and try again. Download a nightly from [https://www.retroarch.com/](https://www.retroarch.com/).
+  The last Retroarch stable (v1.22.2) is missing features that this core requires. It is now too old and has bugs of its own.
+* Check that any issue that you have does not occur in the latest standalone release. If it does,
+  please create an issue using the upstream [Issue Tracker](https://bugs.dolphin-emu.org/projects/emulator/issues) with a bug report from standalone.
+* Any issue created on this repository must be accompanied with a [log](https://docs.libretro.com/guides/generating-retroarch-logs/).
+* Any PRs made to this repository must ensure that any code outside Source/Core/DolphinLibretro is protected by
+  `#ifdef __LIBRETRO__`. This makes it easier to identify specifc changes required for the libretro core from those made in the upstream emulator.
+
+## Compiling:
+
+To build the libretro Dolphin core from source follow guidelines in the [wiki](https://github.com/libretro/dolphin/wiki/Compiling).
+
+The original README now follows:
+
 # Dolphin - A GameCube and Wii Emulator
 
 [Homepage](https://dolphin-emu.org/) | [Project Site](https://github.com/dolphin-emu/dolphin) | [Buildbot](https://dolphin.ci/) | [Forums](https://forums.dolphin-emu.org/) | [Wiki](https://wiki.dolphin-emu.org/) | [GitHub Wiki](https://github.com/dolphin-emu/dolphin/wiki) | [Issue Tracker](https://bugs.dolphin-emu.org/projects/emulator/issues) | [Coding Style](https://github.com/dolphin-emu/dolphin/blob/master/Contributing.md) | [Transifex Page](https://app.transifex.com/dolphinemu/dolphin-emu/dashboard/) | [Analytics](https://mon.dolphin-emu.org/)
