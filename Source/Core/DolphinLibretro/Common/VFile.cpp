@@ -34,11 +34,6 @@ static bool is_enabled = true;
 
 void Init()
 {
-  is_enabled = Libretro::GetOption<bool>(Options::retroarch_core::ENABLE_LIBRETRO_VFS, /*def=*/true);
-
-  if (!is_enabled)
-    return;
-
   if (initialized)
     return;
 
@@ -56,9 +51,12 @@ void Init()
   }
 
   if (!vfs_interface)
-  {
-    WARN_LOG_FMT(BOOT, "LibRetro VFS V4 not available, using standard file I/O");
-  }
+    WARN_LOG_FMT(BOOT, "LibRetro VFS V{} not available, using standard file I/O", LIBRETRO_VFS_INTERFACE_VERSION);
+}
+
+void SetIsEnabled()
+{
+  is_enabled = Libretro::GetOption<bool>(Options::retroarch_core::ENABLE_LIBRETRO_VFS, /*def=*/true);
 }
 
 bool HasVFS()

@@ -306,7 +306,9 @@ bool retro_load_game(const struct retro_game_info* game)
   UICommon::SetUserDirectory(user_dir);
   UICommon::CreateDirectories();
   UICommon::Init();
+  Libretro::Options::InitCache();
   Libretro::Log::Init();
+  Libretro::VFile::SetIsEnabled();
 
   using namespace Libretro::Options;
 

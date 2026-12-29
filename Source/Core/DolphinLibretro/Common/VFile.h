@@ -25,6 +25,7 @@ extern retro_vfs_interface* vfs_interface;
 
 // Generic methods
 void Init();
+void SetIsEnabled();
 bool HasVFS();
 std::string NormalizePath(const std::string& path);
 std::string DenormalizePath(const std::string& path);

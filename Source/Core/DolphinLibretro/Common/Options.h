@@ -66,6 +66,7 @@ T GetOption(const char* key, T def);
 namespace Options
 {
 void Init();
+void InitCache();
 void SetVariables();
 void RegisterCache();
 void CheckForUpdatedVariables();
