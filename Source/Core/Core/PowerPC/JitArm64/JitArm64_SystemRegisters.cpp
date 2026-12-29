@@ -407,7 +407,7 @@ void JitArm64::mfspr(UGeckoInstruction inst)
     auto& core_timing_globals = m_system.GetCoreTiming().GetGlobals();
     MOVP2R(Xg, &core_timing_globals);
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     m_float_emit.SCVTF(SC, DOWNCOUNT_REG);
 #else
     LDR(IndexType::Unsigned, WA, PPC_REG, PPCSTATE_OFF(downcount));

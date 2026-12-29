@@ -419,7 +419,7 @@ void JitArm64::Cleanup()
 
 void JitArm64::DoDownCount()
 {
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   SUBSI2R(DOWNCOUNT_REG, DOWNCOUNT_REG, js.downcountAmount, ARM64Reg::W1);
 #else
   LDR(IndexType::Unsigned, ARM64Reg::W0, PPC_REG, PPCSTATE_OFF(downcount));
@@ -428,7 +428,7 @@ void JitArm64::DoDownCount()
 #endif
 }
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
 void JitArm64::EmitBeforeHostCall()
 {
   STR(IndexType::Unsigned, DOWNCOUNT_REG, PPC_REG, PPCSTATE_OFF(downcount));
@@ -449,7 +449,7 @@ void JitArm64::ResetStack()
   ADD(ARM64Reg::SP, ARM64Reg::X0, 0);
 }
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
 void JitArm64::EmitBLRStackLimitCheck(ARM64Reg reg)
 {
   // Must not set flags: the downcount result and the host carry are live.
@@ -642,7 +642,7 @@ void JitArm64::WriteExit(u32 destination, bool LK, u32 exit_address_after_return
   const u8* host_address_after_return = nullptr;
   if (LK)
   {
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     EmitBLRStackLimitCheck(ARM64Reg::X0);
 #endif
     // Push {ARM_PC (64-bit); PPC_PC (32-bit); feature_flags (32-bit)} on the stack
@@ -753,7 +753,7 @@ void JitArm64::WriteExit(Arm64Gen::ARM64Reg dest, bool LK, u32 exit_address_afte
   }
   else
   {
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     EmitBLRStackLimitCheck(ARM64Reg::X0);
 #endif
     // Push {ARM_PC (64-bit); PPC_PC (32-bit); feature_flags (32-bit)} on the stack
@@ -828,7 +828,7 @@ void JitArm64::FakeLKExit(u32 exit_address_after_return, ARM64Reg exit_address_a
     gpr.Lock(ARM64Reg::W30);
   }
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   {
     auto limit_reg = gpr.GetScopedReg();
     EmitBLRStackLimitCheck(EncodeRegTo64(limit_reg));

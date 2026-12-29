@@ -815,7 +815,7 @@ void ARM64XEmitter::BL(const void* ptr)
 
 void ARM64XEmitter::QuickCallFunction(ARM64Reg scratchreg, const void* func)
 {
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   EmitBeforeHostCall();
 #endif
 
@@ -831,7 +831,7 @@ void ARM64XEmitter::QuickCallFunction(ARM64Reg scratchreg, const void* func)
     Write32(0x94000000 | MaskImm26(distance));
   }
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   EmitAfterHostCall();
 #endif
 }

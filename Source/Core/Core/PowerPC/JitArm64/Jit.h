@@ -305,11 +305,11 @@ protected:
   void DoDownCount();
   void Cleanup();
   void ResetStack();
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   void EmitBLRStackLimitCheck(Arm64Gen::ARM64Reg reg);
 #endif
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   void EmitBeforeHostCall() override;
   void EmitAfterHostCall() override;
 #endif

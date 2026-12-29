@@ -170,7 +170,7 @@ protected:
   bool m_cleanup_after_stackfault = false;
   u8* m_stack_guard = nullptr;
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   static constexpr size_t BLR_STACK_BUDGET = 256 * 1024;
 #endif
 

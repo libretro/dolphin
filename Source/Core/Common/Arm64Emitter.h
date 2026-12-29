@@ -653,7 +653,7 @@ private:
 protected:
   void Write32(u32 value);
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   virtual void EmitBeforeHostCall() {}
   virtual void EmitAfterHostCall() {}
 #endif

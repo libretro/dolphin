@@ -247,7 +247,7 @@ void JitBase::ProtectStack()
     return;
   }
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   // Horizon cannot reprotect thread stacks, so BL pushes check a limit instead.
   const uintptr_t lowest_limit = stack_base_addr + SAFE_STACK_SIZE;
   const uintptr_t budget_limit =

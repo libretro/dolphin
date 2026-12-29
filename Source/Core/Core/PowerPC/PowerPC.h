@@ -168,7 +168,7 @@ struct PowerPCState
   bool pagetable_update_pending = false;
   bool m_enable_dcache = false;
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   // BL pushes below this address reset the BLR stack.
   u8* blr_stack_limit = nullptr;
 #endif
