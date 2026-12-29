@@ -819,7 +819,7 @@ void ARM64XEmitter::QuickCallFunction(ARM64Reg scratchreg, const void* func)
   EmitBeforeHostCall();
 #endif
 
-  s64 distance = (s64)func - (s64)GetExecutableCodePtr();
+  s64 distance = (s64)func - (s64)m_code;
   distance >>= 2;  // Can only branch to opcode-aligned (4) addresses
   if (!IsInRangeImm26(distance))
   {
@@ -828,7 +828,7 @@ void ARM64XEmitter::QuickCallFunction(ARM64Reg scratchreg, const void* func)
   }
   else
   {
-    Write32(0x94000000 | MaskImm26(distance));
+    BL(func);
   }
 
 #if defined(__SWITCH__) || defined(__SWITCH2__)
