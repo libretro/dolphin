@@ -1,0 +1,41 @@
+name: Build Dolphin (libretro) on Switch 2
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Build
+        shell: bash
+        run: |
+          docker run --rm --user root \
+            -v "$PWD":/src \
+            -w /src \
+            reallibretroretroarch/libretro-build-libounce-devkitpro:latest \
+            bash -c '
+              set -e
+
+              git config --global --add safe.directory "*"
+
+              source "$DEVKITPRO/switch2vars.sh"
+
+              BUILD_DIR=build/libounce
+
+              cmake . -B"$BUILD_DIR" \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/libounce/cmake/Switch2.cmake" \
+                -DOUNCE_SHARED=ON \
+                -DLIBRETRO_SUFFIX=_libounce \
+                -DLIBRETRO=ON
+
+              cmake --build "$BUILD_DIR" \
+                --target dolphin_libretro \
+                --config Release \
+                --parallel "$(nproc)"
+            '
