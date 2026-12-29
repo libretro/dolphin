@@ -5,6 +5,7 @@
 
 #include "Common/MemoryUtil.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdlib>
@@ -47,6 +48,68 @@ CodeAllocation* FindCode(void* ptr, size_t size)
   // e.g. Switch 2 JIT allocation failed: 00004759
   PanicAlertFmt("Switch 2 JIT {} failed: {:08x}", operation, result);
   std::abort();
+}
+
+constexpr size_t MAX_PENDING_JIT_RANGES = 256;
+
+struct PendingJitPublish
+{
+  CodeAllocation* allocation = nullptr;
+  unsigned depth = 0;
+  size_t count = 0;
+  KaihenJitRange ranges[MAX_PENDING_JIT_RANGES]{};
+};
+
+thread_local PendingJitPublish s_pending;
+
+void SendRanges(CodeAllocation* allocation, KaihenJitRange* ranges, size_t count)
+{
+  if (!allocation || !count)
+    return;
+
+  std::sort(ranges, ranges + count,
+            [](const KaihenJitRange& a, const KaihenJitRange& b) { return a.offset < b.offset; });
+
+  size_t merged = 0;
+  for (size_t i = 1; i < count; ++i)
+  {
+    KaihenJitRange& last = ranges[merged];
+    if (ranges[i].offset <= last.offset + last.size)
+    {
+      const u64 end = ranges[i].offset + ranges[i].size;
+      if (end > last.offset + last.size)
+        last.size = end - last.offset;
+    }
+    else
+    {
+      ranges[++merged] = ranges[i];
+    }
+  }
+  count = merged + 1;
+
+  auto& code = allocation->code;
+  if (code.type == JitType_CodeMemory)
+  {
+    for (size_t i = 0; i < count; ++i)
+    {
+      armDCacheFlush(static_cast<u8*>(code.rw_addr) + ranges[i].offset, ranges[i].size);
+      armICacheInvalidate(static_cast<u8*>(code.rx_addr) + ranges[i].offset, ranges[i].size);
+    }
+    return;
+  }
+
+  // RO owns the writable alias; publish all merged ranges in one IPC call.
+  const Result result = kaihenJitPublishRanges(&code, ranges, count);
+  if (R_FAILED(result))
+    JitFailure("publication", result);
+}
+
+void FlushPending()
+{
+  if (s_pending.allocation && s_pending.count > 0)
+    SendRanges(s_pending.allocation, s_pending.ranges, s_pending.count);
+  s_pending.allocation = nullptr;
+  s_pending.count = 0;
 }
 }
 
@@ -101,23 +164,27 @@ void PublishExecutableMemory(void* ptr, size_t size)
 
   if (!allocation)
     JitFailure("publication lookup", MAKERESULT(Module_Libnx, LibnxError_BadInput));
-  auto& code = allocation->code;
 
-  const size_t offset = reinterpret_cast<uintptr_t>(ptr) - reinterpret_cast<uintptr_t>(code.rx_addr);
-  void* bytes = static_cast<u8*>(code.rw_addr) + offset;
+  const size_t offset =
+      reinterpret_cast<uintptr_t>(ptr) - reinterpret_cast<uintptr_t>(allocation->code.rx_addr);
+  const size_t capacity = allocation->code.size;
+  if (offset + size > capacity)
+    size = capacity - offset;
 
-  if (code.type == JitType_CodeMemory)
-    armDCacheFlush(bytes, size);
-  else
+  if (s_pending.depth == 0)
   {
-    // RO owns the writable alias; publication must finish before this code executes.
-    const Result result = kaihenPublishJitAlias(&code, offset, bytes, size);
-
-    if (R_FAILED(result))
-      JitFailure("publication", result);
+    KaihenJitRange range{offset, size};
+    SendRanges(allocation, &range, 1);
+    return;
   }
 
-  armICacheInvalidate(ptr, size);
+  if ((s_pending.allocation && s_pending.allocation != allocation) ||
+      s_pending.count == MAX_PENDING_JIT_RANGES)
+  {
+    FlushPending();
+  }
+  s_pending.allocation = allocation;
+  s_pending.ranges[s_pending.count++] = KaihenJitRange{offset, size};
 }
 
 void FreeWritableRegion(void*, size_t, ptrdiff_t)
@@ -135,6 +202,12 @@ void FreeExecutableMemory(void* ptr, size_t size)
   if (!allocation)
     JitFailure("release lookup", MAKERESULT(Module_Libnx, LibnxError_BadInput));
 
+  if (s_pending.allocation == allocation)
+  {
+    s_pending.allocation = nullptr;
+    s_pending.count = 0;
+  }
+
   allocation->base.store(0, std::memory_order_release);
   const Result result = jitClose(&allocation->code);
 
@@ -144,8 +217,19 @@ void FreeExecutableMemory(void* ptr, size_t size)
   allocation->state.store(0, std::memory_order_release);
 }
 
-void JITPageWriteEnableExecuteDisable() {}
-void JITPageWriteDisableExecuteEnable() {}
+void JITPageWriteEnableExecuteDisable()
+{
+  ++s_pending.depth;
+}
+
+void JITPageWriteDisableExecuteEnable()
+{
+  if (s_pending.depth == 0)
+    JitFailure("write scope underflow", MAKERESULT(Module_Libnx, LibnxError_BadInput));
+
+  if (--s_pending.depth == 0)
+    FlushPending();
+}
 
 void* AllocateMemoryPages(size_t size)
 {
