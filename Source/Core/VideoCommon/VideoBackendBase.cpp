@@ -38,6 +38,9 @@
 #ifdef HAS_VULKAN
 #include "VideoBackends/Vulkan/VideoBackend.h"
 #endif
+#ifdef HAVE_DEKO3D
+#include "VideoBackends/Deko3D/VideoBackend.h"
+#endif
 #if defined(__APPLE__) && !defined(__LIBRETRO__)
 #include "VideoBackends/Metal/VideoBackend.h"
 #endif
@@ -213,6 +216,9 @@ const std::vector<std::unique_ptr<VideoBackendBase>>& VideoBackendBase::GetAvail
 #endif
 #ifdef HAS_VULKAN
     backends.push_back(std::make_unique<Vulkan::VideoBackend>());
+#endif
+#ifdef HAVE_DEKO3D
+    backends.push_back(std::make_unique<Deko3D::VideoBackend>());
 #endif
 #ifdef HAS_OPENGL
 #ifdef ANDROID

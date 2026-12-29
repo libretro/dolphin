@@ -30,6 +30,11 @@
 #include "VideoBackends/OGL/OGLGfx.h"
 #endif
 
+#ifdef HAVE_DEKO3D
+#include <libretro_deko3d.h>
+#include "VideoBackends/Deko3D/VideoBackend.h"
+#endif
+
 #include "Common/Logging/Log.h"
 #include "Common/Version.h"
 #include "Core/Config/GraphicsSettings.h"
@@ -150,6 +155,10 @@ void Init()
     if (SetHWRender(RETRO_HW_CONTEXT_VULKAN))
       return;
 #endif
+#ifdef HAVE_DEKO3D
+    if (SetHWRender(RETRO_HW_CONTEXT_DEKO3D))
+      return;
+#endif
   }
   hw_render.context_type = RETRO_HW_CONTEXT_NONE;
   if (renderer == "Software")
@@ -261,6 +270,18 @@ bool SetHWRender(retro_hw_context_type type, const int version_major, const int 
       success = true;
     }
     break;
+#endif
+#ifdef HAVE_DEKO3D
+    case RETRO_HW_CONTEXT_DEKO3D:
+      hw_render.version_major = 1;
+      hw_render.version_minor = 0;
+      hw_render.bottom_left_origin = false;
+      if (environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &hw_render))
+      {
+        Config::SetBase(Config::MAIN_GFX_BACKEND, "Deko3D");
+        success = true;
+      }
+      break;
 #endif
   default:
     break;
@@ -473,6 +494,45 @@ void ContextReset(void)
     return;
   }
 #endif
+#ifdef HAVE_DEKO3D
+  if (hw_render.context_type == RETRO_HW_CONTEXT_DEKO3D)
+  {
+    retro_hw_render_interface_deko3d* deko3d = nullptr;
+    if (!Libretro::environ_cb(RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE, (void**)&deko3d) ||
+        !deko3d)
+    {
+      ERROR_LOG_FMT(VIDEO, "Failed to get deko3d HW rendering interface!");
+      return;
+    }
+
+    if (deko3d->interface_type != RETRO_HW_RENDER_INTERFACE_DEKO3D ||
+        deko3d->interface_version != RETRO_HW_RENDER_INTERFACE_DEKO3D_VERSION)
+    {
+      ERROR_LOG_FMT(VIDEO,
+                    "deko3d HW render interface mismatch, expected type {} v{}, got type {} v{}",
+                    static_cast<int>(RETRO_HW_RENDER_INTERFACE_DEKO3D),
+                    RETRO_HW_RENDER_INTERFACE_DEKO3D_VERSION,
+                    static_cast<int>(deko3d->interface_type), deko3d->interface_version);
+      return;
+    }
+
+    WindowSystemInfo wsi = {};
+    wsi.type = WindowSystemType::Libretro;
+    int efbScale = Libretro::Options::GetCached<int>(
+      Libretro::Options::gfx_settings::EFB_SCALE, 1);
+    wsi.render_surface_scale = efbScale;
+
+    g_video_backend->PrepareWindow(wsi);
+
+    const u32 width = static_cast<u32>(GetAdjustedBaseWidth() * efbScale);
+    const u32 height = static_cast<u32>(GetAdjustedBaseHeight() * efbScale);
+    auto* dk_backend = static_cast<Deko3D::VideoBackend*>(g_video_backend);
+    if (dk_backend && dk_backend->InitializeLibretro(deko3d, width, height, wsi.render_surface_scale))
+      g_context_status.MarkInitialized();
+    return;
+  }
+#endif
+
   if(Video_InitializeBackend())
     g_context_status.MarkInitialized();
 }

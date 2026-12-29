@@ -5,6 +5,7 @@
 
 #include "Common/MemArena.h"
 
+#include <cstdlib>
 #include <cstring>
 #include "Common/MemoryUtil.h"
 
@@ -47,14 +48,31 @@ size_t MemArena::GetPageSize() const { return 0x1000; }
 LazyMemoryRegion::LazyMemoryRegion() = default;
 LazyMemoryRegion::~LazyMemoryRegion() { Release(); }
 
-void* LazyMemoryRegion::Create(size_t)
+void* LazyMemoryRegion::Create(size_t size)
 {
-  // No demand-paged mappings; callers must use their bounded fallback.
-  return nullptr;
+  Release();
+  if (!size)
+    return nullptr;
+
+  m_memory = std::calloc(1, size);
+  if (!m_memory)
+    return nullptr;
+  m_size = size;
+  return m_memory;
 }
 
-void LazyMemoryRegion::Clear() {}
-void LazyMemoryRegion::Release() {}
+void LazyMemoryRegion::Clear()
+{
+  if (m_memory && m_size)
+    std::memset(m_memory, 0, m_size);
+}
+
+void LazyMemoryRegion::Release()
+{
+  std::free(m_memory);
+  m_memory = nullptr;
+  m_size = 0;
+}
 }  // namespace Common
 
 #endif
