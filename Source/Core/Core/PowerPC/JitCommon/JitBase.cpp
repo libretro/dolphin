@@ -262,6 +262,7 @@ void JitBase::ProtectStack()
     return;
   }
 #endif
+#endif
 }
 
 void JitBase::UnprotectStack()
