@@ -101,15 +101,9 @@ std::string GetDefaultSoundBackend()
 {
 #if defined(__LIBRETRO__)
   return BACKEND_LIBRETRO;
-#elif defined(ANDROID)
-  return BACKEND_OPENSLES;
-#elif defined(__linux__)
-  if (AlsaSound::IsValid())
-    return BACKEND_ALSA;
 #else
   if (CubebStream::IsValid())
     return BACKEND_CUBEB;
-
   return BACKEND_NULLSOUND;
 #endif
 }
