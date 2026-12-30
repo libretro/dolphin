@@ -14,6 +14,7 @@ body:
         - iOS
         - iPadOS
         - macOS
+        - Switch 2
         - tvOS
         - webOS
         - Windows
@@ -31,6 +32,7 @@ body:
         - OpenGL/OpenGLES
         - D3D11
         - D3D12
+        - Deko3D
         - Other
     validations:
       required: true
@@ -54,11 +56,13 @@ body:
   - type: textarea
     id: log_output
     attributes:
-      label: Log output (note - logs are required for support!)
+      label: Log output (note - logs are *required* for support!)
       description: |
-        Paste relevant log output here (use code blocks if possible). See here how to generate a log file: [libretro.com](https://docs.libretro.com/guides/generating-retroarch-logs/)
+        Paste relevant log output here (use code blocks if possible). See instructions for generating logs at: [libretro.com](https://docs.libretro.com/guides/generating-retroarch-logs/)
 
-        For large logs: [Pastebin](https://pastebin.com/) / [Hastebin](https://www.toptal.com/developers/hastebin) / [Gist](https://gist.github.com/). Do not upload zip files!
+        For large logs use: [Pastebin](https://pastebin.com/) / [Hastebin](https://www.toptal.com/developers/hastebin) / [Gist](https://gist.github.com/). Do not upload zip files!
+
+        Failing to provide logs may result in your issue not being addressed.
     validations:
       required: true
 
