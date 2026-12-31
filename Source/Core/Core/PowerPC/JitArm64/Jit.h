@@ -305,6 +305,14 @@ protected:
   void DoDownCount();
   void Cleanup();
   void ResetStack();
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  void EmitBLRStackLimitCheck(Arm64Gen::ARM64Reg reg);
+#endif
+
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  void EmitBeforeHostCall() override;
+  void EmitAfterHostCall() override;
+#endif
 
   void FreeRanges();
   void GenerateAsmAndResetFreeMemoryRanges();
@@ -338,6 +346,17 @@ protected:
   void WriteBranchWatchDestInRegister(u32 origin, Arm64Gen::ARM64Reg destination,
                                       UGeckoInstruction inst, BitSet32 gpr_caller_save,
                                       BitSet32 fpr_caller_save);
+
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  void ClearSPRSources();
+  void InvalidateSPRSources(BitSet32 written_gprs);
+  BitSet32 GetSPRSourceGPRs() const;
+  void LoadBranchTargetFromSPR(Arm64Gen::ARM64Reg dest, u32 spr);
+
+  Arm64Gen::ARM64Reg BeginGatherPipeWrite();
+  void EndGatherPipeWrite(Arm64Gen::ARM64Reg ptr);
+  void FlushGatherPipePtr();
+#endif
 
   // Exits
   void
@@ -406,6 +425,13 @@ protected:
   Arm64FPRCache fpr;
 
   JitCommon::ConstantPropagation m_constant_propagation;
+
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  int m_lr_source_gpr = -1;
+  int m_ctr_source_gpr = -1;
+
+  Arm64Gen::ARM64Reg m_gather_pipe_ptr_reg = Arm64Gen::ARM64Reg::INVALID_REG;
+#endif
 
   JitArm64BlockCache blocks{*this};
 

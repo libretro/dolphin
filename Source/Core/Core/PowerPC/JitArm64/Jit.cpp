@@ -49,6 +49,52 @@ constexpr size_t NEAR_CODE_SIZE = 1024 * 1024 * 64;
 constexpr size_t FAR_CODE_SIZE = 1024 * 1024 * 64;
 constexpr size_t TOTAL_CODE_SIZE = NEAR_CODE_SIZE * 2 + FAR_CODE_SIZE * 2;
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+static bool IsGatherPipeStoreCandidate(UGeckoInstruction inst)
+{
+  switch (inst.OPCD)
+  {
+  case 36:  // stw
+  case 37:  // stwu
+  case 38:  // stb
+  case 39:  // stbu
+  case 44:  // sth
+  case 45:  // sthu
+  case 52:  // stfs
+  case 53:  // stfsu
+  case 54:  // stfd
+  case 55:  // stfdu
+  case 60:  // psq_st
+  case 61:  // psq_stu
+    return true;
+  case 4:
+    return inst.SUBOP6 == 7 || inst.SUBOP6 == 39;  // psq_stx, psq_stux
+  case 31:
+    switch (inst.SUBOP10)
+    {
+    case 151:  // stwx
+    case 183:  // stwux
+    case 215:  // stbx
+    case 247:  // stbux
+    case 407:  // sthx
+    case 439:  // sthux
+    case 662:  // stwbrx
+    case 918:  // sthbrx
+    case 663:  // stfsx
+    case 695:  // stfsux
+    case 727:  // stfdx
+    case 759:  // stfdux
+    case 983:  // stfiwx
+      return true;
+    default:
+      return false;
+    }
+  default:
+    return false;
+  }
+}
+#endif
+
 JitArm64::JitArm64(Core::System& system)
     : JitBase(system), m_float_emit(this),
       m_disassembler(HostDisassembler::Factory(HostDisassembler::Platform::aarch64))
@@ -261,6 +307,9 @@ void JitArm64::Shutdown()
 
 void JitArm64::FallBackToInterpreter(UGeckoInstruction inst)
 {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  FlushGatherPipePtr();
+#endif
   FlushCarry();
   gpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG, IgnoreDiscardedRegisters::Yes);
   fpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG, IgnoreDiscardedRegisters::Yes);
@@ -277,6 +326,10 @@ void JitArm64::FallBackToInterpreter(UGeckoInstruction inst)
 
   Interpreter::Instruction instr = Interpreter::GetInterpreterOp(inst);
   ABI_CallFunction(instr, &m_system.GetInterpreter(), inst.hex);
+
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  ClearSPRSources();
+#endif
 
   // If the instruction wrote to any registers which were marked as discarded,
   // we must mark them as no longer discarded
@@ -331,6 +384,9 @@ void JitArm64::HLEFunction(u32 hook_index)
   fpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
 
   ABI_CallFunction(&HLE::ExecuteFromJIT, js.compilerPC, hook_index, &m_system);
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  ClearSPRSources();
+#endif
 }
 
 void JitArm64::DoNothing(UGeckoInstruction inst)
@@ -346,6 +402,12 @@ void JitArm64::Break(UGeckoInstruction inst)
 
 void JitArm64::Cleanup()
 {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  ASSERT_MSG(DYNA_REC, m_gather_pipe_ptr_reg == ARM64Reg::INVALID_REG,
+             "Block exit at {:08x} with the gather pipe pointer still in a register",
+             js.compilerPC);
+#endif
+
   if (jo.optimizeGatherPipe && js.fifoBytesSinceCheck > 0)
   {
     static_assert(PPCSTATE_OFF(gather_pipe_ptr) <= 504);
@@ -367,10 +429,26 @@ void JitArm64::Cleanup()
 
 void JitArm64::DoDownCount()
 {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  SUBSI2R(DOWNCOUNT_REG, DOWNCOUNT_REG, js.downcountAmount, ARM64Reg::W1);
+#else
   LDR(IndexType::Unsigned, ARM64Reg::W0, PPC_REG, PPCSTATE_OFF(downcount));
   SUBSI2R(ARM64Reg::W0, ARM64Reg::W0, js.downcountAmount, ARM64Reg::W1);
   STR(IndexType::Unsigned, ARM64Reg::W0, PPC_REG, PPCSTATE_OFF(downcount));
+#endif
 }
+
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+void JitArm64::EmitBeforeHostCall()
+{
+  STR(IndexType::Unsigned, DOWNCOUNT_REG, PPC_REG, PPCSTATE_OFF(downcount));
+}
+
+void JitArm64::EmitAfterHostCall()
+{
+  LDR(IndexType::Unsigned, DOWNCOUNT_REG, PPC_REG, PPCSTATE_OFF(downcount));
+}
+#endif
 
 void JitArm64::ResetStack()
 {
@@ -380,6 +458,53 @@ void JitArm64::ResetStack()
   LDR(IndexType::Unsigned, ARM64Reg::X0, PPC_REG, PPCSTATE_OFF(stored_stack_pointer));
   ADD(ARM64Reg::SP, ARM64Reg::X0, 0);
 }
+
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+void JitArm64::EmitBLRStackLimitCheck(ARM64Reg reg)
+{
+  // Must not set flags: the downcount result and the host carry are live.
+  LDR(IndexType::Unsigned, reg, PPC_REG, PPCSTATE_OFF(blr_stack_limit));
+  SUB(reg, ARM64Reg::SP, reg, ArithOption(reg, ExtendSpecifier::UXTX));
+  FixupBranch within_limit = TBZ(reg, 63);
+  LDR(IndexType::Unsigned, reg, PPC_REG, PPCSTATE_OFF(stored_stack_pointer));
+  ADD(ARM64Reg::SP, reg, 0);
+  SetJumpTarget(within_limit);
+}
+
+ARM64Reg JitArm64::BeginGatherPipeWrite()
+{
+  if (m_gather_pipe_ptr_reg != ARM64Reg::INVALID_REG)
+    return m_gather_pipe_ptr_reg;
+
+  const ARM64Reg reg = gpr.GetReg();
+  if (ARM64XEmitter::CALLER_SAVED_GPRS[DecodeReg(reg)])
+  {
+    gpr.Unlock(reg);
+    LDR(IndexType::Unsigned, ARM64Reg::X2, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+    return ARM64Reg::X2;
+  }
+
+  m_gather_pipe_ptr_reg = EncodeRegTo64(reg);
+  LDR(IndexType::Unsigned, m_gather_pipe_ptr_reg, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+  return m_gather_pipe_ptr_reg;
+}
+
+void JitArm64::EndGatherPipeWrite(ARM64Reg ptr)
+{
+  if (ptr != m_gather_pipe_ptr_reg)
+    STR(IndexType::Unsigned, ptr, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+}
+
+void JitArm64::FlushGatherPipePtr()
+{
+  if (m_gather_pipe_ptr_reg == ARM64Reg::INVALID_REG)
+    return;
+
+  STR(IndexType::Unsigned, m_gather_pipe_ptr_reg, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+  gpr.Unlock(EncodeRegTo32(m_gather_pipe_ptr_reg));
+  m_gather_pipe_ptr_reg = ARM64Reg::INVALID_REG;
+}
+#endif
 
 void JitArm64::IntializeSpeculativeConstants()
 {
@@ -527,6 +652,9 @@ void JitArm64::WriteExit(u32 destination, bool LK, u32 exit_address_after_return
   const u8* host_address_after_return = nullptr;
   if (LK)
   {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+    EmitBLRStackLimitCheck(ARM64Reg::X0);
+#endif
     // Push {ARM_PC (64-bit); PPC_PC (32-bit); feature_flags (32-bit)} on the stack
     ARM64Reg reg_to_push = ARM64Reg::X1;
     const u64 feature_flags = m_ppc_state.feature_flags;
@@ -635,6 +763,9 @@ void JitArm64::WriteExit(Arm64Gen::ARM64Reg dest, bool LK, u32 exit_address_afte
   }
   else
   {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+    EmitBLRStackLimitCheck(ARM64Reg::X0);
+#endif
     // Push {ARM_PC (64-bit); PPC_PC (32-bit); feature_flags (32-bit)} on the stack
     ARM64Reg reg_to_push = ARM64Reg::X1;
     const u64 feature_flags = m_ppc_state.feature_flags;
@@ -706,6 +837,13 @@ void JitArm64::FakeLKExit(u32 exit_address_after_return, ARM64Reg exit_address_a
     // function has been called!
     gpr.Lock(ARM64Reg::W30);
   }
+
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  {
+    auto limit_reg = gpr.GetScopedReg();
+    EmitBLRStackLimitCheck(EncodeRegTo64(limit_reg));
+  }
+#endif
 
   const u8* host_address_after_return;
   {
@@ -909,6 +1047,9 @@ bool JitArm64::HandleFunctionHooking(u32 address)
   if (!result)
     return false;
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  FlushGatherPipePtr();
+#endif
   HLEFunction(result.hook_index);
 
   if (result.type != HLE::HookType::Replace)
@@ -1175,6 +1316,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
   js.blockStart = em_address;
   js.fifoBytesSinceCheck = 0;
   js.mustCheckFifo = false;
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  m_gather_pipe_ptr_reg = ARM64Reg::INVALID_REG;
+#endif
   js.downcountAmount = 0;
   js.skipInstructions = 0;
   js.curBlock = b;
@@ -1215,6 +1359,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
   fpr.Start(js.fpa);
 
   m_constant_propagation.Clear();
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  ClearSPRSources();
+#endif
 
   if (!js.noSpeculativeConstantsAddresses.TestBit(js.blockStart / sizeof(UGeckoInstruction)))
   {
@@ -1234,6 +1381,13 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
     js.downcountAmount += opinfo->num_cycles;
     js.isLastInstruction = i == (code_block.m_num_instructions - 1);
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+    InvalidateSPRSources(op.regsOut);
+
+    if (!IsGatherPipeStoreCandidate(op.inst))
+      FlushGatherPipePtr();
+#endif
+
     // Skip calling UpdateLastUsed for lmw/stmw - it usually hurts more than it helps
     if (op.inst.OPCD != 46 && op.inst.OPCD != 47)
       gpr.UpdateLastUsed(op.regsIn | op.regsOut);
@@ -1251,6 +1405,28 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
           js.fifoWriteAddresses.TestBit(prev_address / sizeof(UGeckoInstruction));
 
       if (jo.optimizeGatherPipe &&
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+          (js.fifoBytesSinceCheck >= GPFifo::GATHER_PIPE_JIT_FLUSH_SIZE || js.mustCheckFifo))
+      {
+        js.fifoBytesSinceCheck = 0;
+        js.mustCheckFifo = false;
+
+        FlushGatherPipePtr();
+        gpr.Lock(ARM64Reg::W30);
+        BitSet32 regs_in_use = gpr.GetCallerSavedUsed();
+        BitSet32 fprs_in_use = fpr.GetCallerSavedUsed();
+        regs_in_use[DecodeReg(ARM64Reg::W30)] = false;
+
+        ABI_PushRegisters(regs_in_use);
+        m_float_emit.ABI_PushRegisters(fprs_in_use, ARM64Reg::X30);
+        ABI_CallFunction(&GPFifo::FastCheckGatherPipe, &m_system.GetGPFifo());
+        m_float_emit.ABI_PopRegisters(fprs_in_use, ARM64Reg::X30);
+        ABI_PopRegisters(regs_in_use);
+
+        gpr.Unlock(ARM64Reg::W30);
+        gatherPipeIntCheck = true;
+      }
+#else
           (js.fifoBytesSinceCheck >= GPFifo::GATHER_PIPE_SIZE || js.mustCheckFifo))
       {
         js.fifoBytesSinceCheck = 0;
@@ -1270,11 +1446,15 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
         gpr.Unlock(ARM64Reg::W30);
         gatherPipeIntCheck = true;
       }
+#endif
       // Gather pipe writes can generate an exception; add an exception check.
       // TODO: This doesn't really match hardware; the CP interrupt is
       // asynchronous.
       if (jo.optimizeGatherPipe && gatherPipeIntCheck)
       {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+        FlushGatherPipePtr();
+#endif
         auto WA = gpr.GetScopedReg();
         ARM64Reg XA = EncodeRegTo64(WA);
 
@@ -1323,6 +1503,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
       if (IsDebuggingEnabled() && !cpu.IsStepping() &&
           m_system.GetPowerPC().GetBreakPoints().IsAddressBreakPoint(op.address))
       {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+        FlushGatherPipePtr();
+#endif
         FlushCarry();
         gpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
         fpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
@@ -1353,6 +1536,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
 
       if ((opinfo->flags & FL_USE_FPU) && !js.firstFPInstructionFound)
       {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+        FlushGatherPipePtr();
+#endif
         FixupBranch b1;
         // This instruction uses FPU - needs to add FP exception bailout
         {
@@ -1431,7 +1617,12 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
         fpr.DiscardRegisters(op.fprDiscardable);
         gpr.DiscardCRRegisters(op.crDiscardable);
       }
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+      gpr.FlushRegisters(~(op.gprWillBeRead | op.gprWillBeWritten | GetSPRSourceGPRs()) &
+                             (op.regsIn | op.regsOut),
+#else
       gpr.FlushRegisters(~(op.gprWillBeRead | op.gprWillBeWritten) & (op.regsIn | op.regsOut),
+#endif
                          FlushMode::Full);
       fpr.FlushRegisters(~(op.fprWillBeRead | op.fprWillBeWritten) &
                              (op.fregsIn | op.GetFregsOut()),
@@ -1449,12 +1640,24 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
         ++js.numFloatingPointInst;
     }
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+    for (int j = 1; j <= js.skipInstructions; ++j)
+      InvalidateSPRSources(m_code_buffer[i + j].regsOut);
     i += js.skipInstructions;
     js.skipInstructions = 0;
   }
 
   if (code_block.m_broken)
   {
+    FlushGatherPipePtr();
+#else
+    i += js.skipInstructions;
+    js.skipInstructions = 0;
+  }
+
+  if (code_block.m_broken)
+  {
+#endif
     gpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
     fpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
     WriteExit(nextPC);

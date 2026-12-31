@@ -46,6 +46,9 @@ void JitArm64::GenerateAsm()
   m_float_emit.ABI_PushRegisters(regs_to_save_fpr, ARM64Reg::X8);
 
   MOVP2R(PPC_REG, &m_ppc_state);
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  EmitAfterHostCall();
+#endif
 
   // Store the stack pointer, so we can reset it if the BLR optimization fails.
   ADD(ARM64Reg::X8, ARM64Reg::SP, 0);
@@ -225,6 +228,10 @@ void JitArm64::GenerateAsm()
 
   dispatcher_exit = GetCodePtr();
   SetJumpTarget(exit);
+
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  EmitBeforeHostCall();
+#endif
 
   // Reset the stack pointer, since the BLR optimization may have pushed things onto the stack
   // without popping them.

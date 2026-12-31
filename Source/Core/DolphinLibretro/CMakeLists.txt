@@ -102,6 +102,10 @@ if(APPLE)
 endif()
 
 if(NINTENDO_SWITCH2)
+  target_sources(dolphin_libretro PRIVATE
+    SwitchClock.cpp
+  )
+
   set_target_properties(dolphin_libretro PROPERTIES
     OUTPUT_NAME "dolphin_libretro_libounce"
     SUFFIX ".elf"

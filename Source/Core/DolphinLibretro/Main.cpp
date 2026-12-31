@@ -41,6 +41,9 @@
 #include "DolphinLibretro/Common/Options.h"
 #include "DolphinLibretro/Video.h"
 #include "DolphinLibretro/VR.h"
+#if defined(__SWITCH2__)
+#include "DolphinLibretro/SwitchClock.h"
+#endif
 #include "VideoBackends/OGL/OGLTexture.h"
 #include "VideoBackends/OGL/OGLGfx.h"
 #include "VideoCommon/AsyncRequests.h"
@@ -259,6 +262,12 @@ void retro_run(void)
           Libretro::Options::main_interface::LOG_LEVEL, static_cast<int>(Common::Log::LogLevel::LINFO))));
 #endif
   }
+
+#if defined(__SWITCH2__)
+  if (Libretro::Options::IsUpdated(Libretro::Options::retroarch_core::SWITCH2_CPU_CLOCK))
+    Libretro::SwitchClock::Apply(Libretro::Options::GetCached<int>(
+        Libretro::Options::retroarch_core::SWITCH2_CPU_CLOCK, 1700));
+#endif
 
   if (Libretro::Options::IsUpdated(Libretro::Options::core::CPU_CLOCK_RATE))
   {

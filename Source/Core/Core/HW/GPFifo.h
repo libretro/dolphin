@@ -21,6 +21,11 @@ constexpr u32 GATHER_PIPE_PHYSICAL_ADDRESS = 0x0C008000;
 constexpr u32 GATHER_PIPE_SIZE = 32;
 constexpr u32 GATHER_PIPE_EXTRA_SIZE = GATHER_PIPE_SIZE * 16;
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+constexpr u32 GATHER_PIPE_JIT_FLUSH_SIZE = GATHER_PIPE_SIZE * 8;
+static_assert(GATHER_PIPE_JIT_FLUSH_SIZE + GATHER_PIPE_SIZE * 2 <= GATHER_PIPE_EXTRA_SIZE);
+#endif
+
 class GPFifoManager final
 {
 public:

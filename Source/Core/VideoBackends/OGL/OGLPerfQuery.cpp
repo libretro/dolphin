@@ -41,7 +41,11 @@ void PerfQuery::DisableQuery(PerfQueryGroup group)
 
 bool PerfQuery::IsFlushed() const
 {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  return m_query_count.load(std::memory_order_acquire) == 0;
+#else
   return m_query_count.load(std::memory_order_relaxed) == 0;
+#endif
 }
 
 // TODO: could selectively flush things, but I don't think that will do much
@@ -173,7 +177,11 @@ void PerfQueryGL::FlushOne()
   m_results[entry.query_group].fetch_add(result, std::memory_order_relaxed);
 
   m_query_read_pos = (m_query_read_pos + 1) % m_query_buffer.size();
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  m_query_count.fetch_sub(1, std::memory_order_release);
+#else
   m_query_count.fetch_sub(1, std::memory_order_relaxed);
+#endif
 }
 
 // TODO: could selectively flush things, but I don't think that will do much
@@ -270,7 +278,11 @@ void PerfQueryGLESNV::FlushOne()
                                          std::memory_order_relaxed);
 
   m_query_read_pos = (m_query_read_pos + 1) % m_query_buffer.size();
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  m_query_count.fetch_sub(1, std::memory_order_release);
+#else
   m_query_count.fetch_sub(1, std::memory_order_relaxed);
+#endif
 }
 
 // TODO: could selectively flush things, but I don't think that will do much

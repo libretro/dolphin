@@ -345,6 +345,7 @@ namespace wiimote {
 // RetroArch unique settings
 // ======================================================
 namespace retroarch_core {
+  constexpr const char SWITCH2_CPU_CLOCK[] = "dolphin_switch2_cpu_clock";
   constexpr const char CHEATS_IMPORT[] = "dolphin_cheats_import";
   // preserve settings
   constexpr const char SAVE_LOAD_SETTINGS[] = "dolphin_save_load_settings";

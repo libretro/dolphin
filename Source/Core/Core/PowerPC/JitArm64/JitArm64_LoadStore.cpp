@@ -284,6 +284,39 @@ void JitArm64::SafeStoreFromReg(s32 dest, u32 value, s32 regOffset, u32 flags, s
   if (is_immediate)
     mmio_address = m_mmu.IsOptimizableMMIOAccess(imm_addr, access_size);
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  const bool gather_pipe_write =
+      is_immediate && jo.optimizeGatherPipe && m_mmu.IsOptimizableGatherPipeWrite(imm_addr);
+  if (!gather_pipe_write)
+    FlushGatherPipePtr();
+
+  if (gather_pipe_write)
+  {
+    int accessSize;
+    if (flags & BackPatchInfo::FLAG_SIZE_32)
+      accessSize = 32;
+    else if (flags & BackPatchInfo::FLAG_SIZE_16)
+      accessSize = 16;
+    else
+      accessSize = 8;
+
+    const ARM64Reg ptr = BeginGatherPipeWrite();
+
+    ARM64Reg temp = ARM64Reg::W1;
+    temp = ByteswapBeforeStore(this, &m_float_emit, temp, RS, flags, true);
+
+    if (accessSize == 32)
+      STR(IndexType::Post, temp, ptr, 4);
+    else if (accessSize == 16)
+      STRH(IndexType::Post, temp, ptr, 2);
+    else
+      STRB(IndexType::Post, temp, ptr, 1);
+
+    EndGatherPipeWrite(ptr);
+
+    js.fifoBytesSinceCheck += accessSize >> 3;
+  }
+#else
   if (is_immediate && jo.optimizeGatherPipe && m_mmu.IsOptimizableGatherPipeWrite(imm_addr))
   {
     int accessSize;
@@ -310,6 +343,7 @@ void JitArm64::SafeStoreFromReg(s32 dest, u32 value, s32 regOffset, u32 flags, s
 
     js.fifoBytesSinceCheck += accessSize >> 3;
   }
+#endif
   else if (is_immediate && m_mmu.IsOptimizableRAMAddress(imm_addr, access_size))
   {
     set_addr_reg_if_needed();
@@ -725,6 +759,9 @@ void JitArm64::dcbx(UGeckoInstruction inst)
 
   if (make_loop)
   {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+    m_ctr_source_gpr = -1;
+#endif
     gpr.Lock(loop_counter);
     gpr.BindToRegister(b, true);
 
@@ -742,7 +779,11 @@ void JitArm64::dcbx(UGeckoInstruction inst)
     const u8 cycle_count_per_loop =
         js.op[0].opinfo->num_cycles + js.op[1].opinfo->num_cycles + js.op[2].opinfo->num_cycles;
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+    MOV(reg_downcount, DOWNCOUNT_REG);
+#else
     LDR(IndexType::Unsigned, reg_downcount, PPC_REG, PPCSTATE_OFF(downcount));
+#endif
     MOVI2R(WA, 0);
     CMP(reg_downcount, 0);                                          // if (downcount <= 0)
     FixupBranch downcount_is_zero_or_negative = B(CCFlags::CC_LE);  // only do 1 invalidation; else:
@@ -765,7 +806,11 @@ void JitArm64::dcbx(UGeckoInstruction inst)
     // downcount -= (WA * reg_cycle_count)
     MSUB(reg_downcount, WA, reg_cycle_count, reg_downcount);
     // ^ Note that this cannot overflow because it's limited by (downcount/cycle_count).
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+    MOV(DOWNCOUNT_REG, reg_downcount);
+#else
     STR(IndexType::Unsigned, reg_downcount, PPC_REG, PPCSTATE_OFF(downcount));
+#endif
 
     SetJumpTarget(downcount_is_zero_or_negative);
 

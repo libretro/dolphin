@@ -90,6 +90,24 @@ void GPFifoManager::UpdateGatherPipe()
 
   size_t pipe_count = GetGatherPipeCount();
   size_t processed;
+#if defined(__SWITCH__) || defined(__SWITCH2__)
+  for (processed = 0; pipe_count >= GATHER_PIPE_SIZE; processed += GATHER_PIPE_SIZE)
+  {
+    // copy the GatherPipe
+    memory.CopyToEmu(processor_interface.m_fifo_cpu_write_pointer, m_gather_pipe + processed,
+                     GATHER_PIPE_SIZE);
+    pipe_count -= GATHER_PIPE_SIZE;
+
+    // increase the CPUWritePointer
+    if (processor_interface.m_fifo_cpu_write_pointer == processor_interface.m_fifo_cpu_end)
+      processor_interface.m_fifo_cpu_write_pointer = processor_interface.m_fifo_cpu_base;
+    else
+      processor_interface.m_fifo_cpu_write_pointer += GATHER_PIPE_SIZE;
+  }
+
+  if (processed != 0)
+    system.GetCommandProcessor().GatherPipeBursted(static_cast<u32>(processed / GATHER_PIPE_SIZE));
+#else
   for (processed = 0; pipe_count >= GATHER_PIPE_SIZE; processed += GATHER_PIPE_SIZE)
   {
     // copy the GatherPipe
@@ -105,6 +123,7 @@ void GPFifoManager::UpdateGatherPipe()
 
     system.GetCommandProcessor().GatherPipeBursted();
   }
+#endif
 
   // move back the spill bytes
   memmove(m_gather_pipe, m_gather_pipe + processed, pipe_count);
