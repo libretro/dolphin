@@ -163,6 +163,7 @@ inline std::string CPUCoreToString(PowerPC::CPUCore core)
 namespace core {
   constexpr const char CPU_CORE[] = "dolphin_cpu_core";
   constexpr const char CPU_CLOCK_RATE[] = "dolphin_cpu_clock_rate";
+  constexpr const char SWITCH2_CPU_CLOCK[] = "dolphin_switch2_cpu_clock";
   constexpr const char EMULATION_SPEED[] = "dolphin_emulation_speed";
   constexpr const char MAIN_CPU_THREAD[] = "dolphin_main_cpu_thread";
   constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";

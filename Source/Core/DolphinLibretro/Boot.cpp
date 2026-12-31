@@ -34,6 +34,9 @@
 #include "DolphinLibretro/Common/Options.h"
 #include "DolphinLibretro/Video.h"
 #include "DolphinLibretro/VR.h"
+#if defined(__SWITCH2__)
+#include "DolphinLibretro/SwitchClock.h"
+#endif
 #include "DolphinLibretro/VideoContexts/ContextStatus.h"
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/ControllerInterface/DualShockUDPClient/DualShockUDPClient.h"
@@ -839,6 +842,10 @@ bool retro_load_game(const struct retro_game_info* game)
     Libretro::generate_cht_from_ini(filename_str);
   }
 
+#if defined(__SWITCH2__)
+  Libretro::SwitchClock::Apply(Libretro::GetOption<int>(core::SWITCH2_CPU_CLOCK, 1700));
+#endif
+
   return true;
 }
 
@@ -886,6 +893,10 @@ void retro_unload_game(void)
 {
   auto& system = Core::System::GetInstance();
   Libretro::g_serialize_size = 0;
+
+#if defined(__SWITCH2__)
+  Libretro::SwitchClock::Restore();
+#endif
 
   if (Core::IsRunning(system))
   {
