@@ -152,7 +152,7 @@ static struct retro_core_option_v2_definition option_defs[] = {
     Libretro::Options::core::SWITCH2_CPU_CLOCK,
     "Core > Switch 2 CPU Clock",
     "Switch 2 CPU Clock",
-    "The console's CPU clock while a game runs. A higher clock gives games more speed and uses more battery. Off keeps the frontend's setting.",
+    "The console's CPU clock while a game runs, unless the frontend already set it as high or higher. A higher clock gives games more speed and uses more battery. Off keeps the frontend's setting.",
     nullptr,
     CATEGORY_CORE,
     {

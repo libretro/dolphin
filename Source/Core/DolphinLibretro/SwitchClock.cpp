@@ -88,8 +88,12 @@ void Apply(int mhz)
       s_boot_hz = 0;
     s_applied_hz = s_boot_hz;
   }
-  // 0: the clock the game started with (RetroArch's own setting)
-  Set(mhz > 0 ? Snap(static_cast<u32>(mhz)) : s_boot_hz);
+  // 0: the clock the game started with (RetroArch's own setting). A clock the user already
+  // set as high (1.7 GHz is 1702400000 Hz) or higher is kept.
+  u32 hz = mhz > 0 ? Snap(static_cast<u32>(mhz)) : s_boot_hz;
+  if (hz < s_boot_hz)
+    hz = s_boot_hz;
+  Set(hz);
 }
 
 void Restore()
