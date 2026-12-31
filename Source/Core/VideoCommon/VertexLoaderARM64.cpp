@@ -3,7 +3,9 @@
 
 #include "VideoCommon/VertexLoaderARM64.h"
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
 #include <algorithm>
+#endif
 #include <array>
 
 #include "Common/CommonTypes.h"
@@ -26,11 +28,13 @@ constexpr ARM64Reg arraybase_reg = ARM64Reg::X10;
 constexpr ARM64Reg scale_reg = ARM64Reg::X9;
 
 #if defined(__SWITCH__) || defined(__SWITCH2__)
+#if defined(__SWITCH__) || defined(__SWITCH2__)
 constexpr bool HOIST_ARRAY_REGS = true;
 #else
 constexpr bool HOIST_ARRAY_REGS = false;
 #endif
 
+#endif
 static constexpr int GetLoadSize(int load_bytes)
 {
   if (load_bytes == 1)
@@ -94,6 +98,7 @@ std::pair<Arm64Gen::ARM64Reg, u32> VertexLoaderARM64::GetVertexAddr(CPArray arra
       m_skip_vertex = CBZ(scratch2_reg);
     }
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     const u8 index = static_cast<u8>(array);
     if (m_stride_regs[index] != ARM64Reg::INVALID_REG)
     {
@@ -106,6 +111,13 @@ std::pair<Arm64Gen::ARM64Reg, u32> VertexLoaderARM64::GetVertexAddr(CPArray arra
     MUL(scratch1_reg, scratch1_reg, scratch2_reg);
 
     LDR(IndexType::Unsigned, EncodeRegTo64(scratch2_reg), arraybase_reg, index * 8);
+#else
+    LDR(IndexType::Unsigned, scratch2_reg, stride_reg, static_cast<u8>(array) * 4);
+    MUL(scratch1_reg, scratch1_reg, scratch2_reg);
+
+    LDR(IndexType::Unsigned, EncodeRegTo64(scratch2_reg), arraybase_reg,
+        static_cast<u8>(array) * 8);
+#endif
     ADD(EncodeRegTo64(scratch1_reg), EncodeRegTo64(scratch1_reg), EncodeRegTo64(scratch2_reg));
     return {EncodeRegTo64(scratch1_reg), 0};
   }
@@ -393,6 +405,7 @@ void VertexLoaderARM64::GenerateVertexLoader()
     MOV(skipped_reg, ARM64Reg::WZR);
   ADD(saved_count, remaining_reg, 1);
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   m_stride_regs.fill(ARM64Reg::INVALID_REG);
   m_arraybase_regs.fill(ARM64Reg::INVALID_REG);
 
@@ -447,6 +460,10 @@ void VertexLoaderARM64::GenerateVertexLoader()
     MOVP2R(stride_reg, g_main_cp_state.array_strides.data());
     MOVP2R(arraybase_reg, VertexLoaderManager::cached_arraybases.data());
   }
+#else
+  MOVP2R(stride_reg, g_main_cp_state.array_strides.data());
+  MOVP2R(arraybase_reg, VertexLoaderManager::cached_arraybases.data());
+#endif
 
   if (need_scale)
     MOVP2R(scale_reg, scale_factors);

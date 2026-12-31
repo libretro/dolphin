@@ -49,8 +49,10 @@ struct SCPFifoStruct
   std::atomic<u32> bFF_LoWatermark = 0;
   std::atomic<u32> bFF_HiWatermark = 0;
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   std::atomic<u32> CPRepositionCount = 0;
 
+#endif
   void Init();
   void DoState(PointerWrap& p);
 };
@@ -173,7 +175,11 @@ public:
 
   void SetCPStatusFromGPU();
   void SetCPStatusFromCPU();
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   void GatherPipeBursted(u32 bursts);
+#else
+  void GatherPipeBursted();
+#endif
   void UpdateInterrupts(u64 userdata);
   void UpdateInterruptsFromVideoBackend(u64 userdata);
 

@@ -106,6 +106,7 @@ void JitArm64::WriteBranchWatchDestInRegister(u32 origin, ARM64Reg destination,
   ABI_PopRegisters(gpr_caller_save);
 }
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
 void JitArm64::ClearSPRSources()
 {
   m_lr_source_gpr = -1;
@@ -212,17 +213,89 @@ void JitArm64::bx(UGeckoInstruction inst)
   }
   WriteExit(js.op->branchTo, inst.LK, js.compilerPC + 4, WA);
 }
+#else
+void JitArm64::bx(UGeckoInstruction inst)
+{
+  INSTRUCTION_START
+  JITDISABLE(bJITBranchOff);
+
+  Arm64GPRCache::ScopedARM64Reg WA = ARM64Reg::INVALID_REG;
+  if (inst.LK)
+  {
+    WA = gpr.GetScopedReg();
+    MOVI2R(WA, js.compilerPC + 4);
+    STR(IndexType::Unsigned, WA, PPC_REG, PPCSTATE_OFF_SPR(SPR_LR));
+  }
+
+  // PPCAnalyzer::Analyze() followed the branch, thus the next instruction of the block is the
+  // destination of the branch, no need to do anything.
+  if (js.op->branchAction == PPCAnalyst::BranchAction::Follow)
+  {
+    if (IsBranchWatchEnabled())
+    {
+      BitSet32 gpr_caller_save = gpr.GetCallerSavedUsed();
+      if (WA != ARM64Reg::INVALID_REG && js.op->skipLRStack)
+        gpr_caller_save[DecodeReg(WA)] = false;
+      WriteBranchWatch<true>(js.compilerPC, js.op->branchTo, inst, gpr_caller_save,
+                             fpr.GetCallerSavedUsed());
+    }
+    if (inst.LK && !js.op->skipLRStack)
+    {
+      // We have to fake the stack as the RET instruction was not
+      // found in the same block. This is a big overhead, but still
+      // better than calling the dispatcher.
+      FakeLKExit(js.compilerPC + 4, WA);
+    }
+
+    return;
+  }
+
+  gpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
+  fpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
+
+  if (js.op->branchAction == PPCAnalyst::BranchAction::IdleLoop)
+  {
+    if (IsBranchWatchEnabled())
+    {
+      WriteBranchWatch<true>(js.compilerPC, js.op->branchTo, inst, {}, {});
+    }
+
+    if (WA == ARM64Reg::INVALID_REG)
+      WA = gpr.GetScopedReg();
+
+    // make idle loops go faster
+    ARM64Reg XA = EncodeRegTo64(WA);
+
+    MOVP2R(XA, &CoreTiming::GlobalIdle);
+    BLR(XA);
+    WA.Unlock();
+
+    WriteExceptionExit(js.op->branchTo);
+    return;
+  }
+
+  if (IsBranchWatchEnabled())
+  {
+    const BitSet32 gpr_caller_save =
+        WA != ARM64Reg::INVALID_REG ? BitSet32{DecodeReg(WA)} & CALLER_SAVED_GPRS : BitSet32{};
+    WriteBranchWatch<true>(js.compilerPC, js.op->branchTo, inst, gpr_caller_save, {});
+  }
+  WriteExit(js.op->branchTo, inst.LK, js.compilerPC + 4, WA);
+}
+#endif
 
 void JitArm64::bcx(UGeckoInstruction inst)
 {
   INSTRUCTION_START
   JITDISABLE(bJITBranchOff);
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   if (inst.LK)
     m_lr_source_gpr = -1;
   if ((inst.BO & BO_DONT_DECREMENT_FLAG) == 0)
     m_ctr_source_gpr = -1;
 
+#endif
   Arm64GPRCache::ScopedARM64Reg WA = ARM64Reg::INVALID_REG;
   if ((inst.BO & BO_DONT_DECREMENT_FLAG) == 0 || inst.LK ||
       js.op->branchAction != PPCAnalyst::BranchAction::Follow)
@@ -299,7 +372,14 @@ void JitArm64::bcx(UGeckoInstruction inst)
     if (js.op->branchAction == PPCAnalyst::BranchAction::IdleLoop)
     {
       // make idle loops go faster
+#if defined(__SWITCH__) || defined(__SWITCH2__)
       ABI_CallFunction(&CoreTiming::GlobalIdle);
+#else
+      ARM64Reg XA = EncodeRegTo64(WA);
+
+      MOVP2R(XA, &CoreTiming::GlobalIdle);
+      BLR(XA);
+#endif
 
       WriteExceptionExit(js.op->branchTo);
     }
@@ -348,6 +428,7 @@ void JitArm64::bcctrx(UGeckoInstruction inst)
   // BO_2 == 1z1zz -> b always
 
   // NPC = CTR & 0xfffffffc;
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   auto WA = gpr.GetScopedReg();
   LoadBranchTargetFromSPR(WA, SPR_CTR);
 
@@ -363,6 +444,24 @@ void JitArm64::bcctrx(UGeckoInstruction inst)
     STR(IndexType::Unsigned, WB, PPC_REG, PPCSTATE_OFF_SPR(SPR_LR));
   }
 
+#else
+  gpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
+  fpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
+
+  Arm64GPRCache::ScopedARM64Reg WB = ARM64Reg::INVALID_REG;
+  if (inst.LK_3)
+  {
+    WB = gpr.GetScopedReg();
+    MOVI2R(WB, js.compilerPC + 4);
+    STR(IndexType::Unsigned, WB, PPC_REG, PPCSTATE_OFF_SPR(SPR_LR));
+  }
+
+  auto WA = gpr.GetScopedReg();
+
+  LDR(IndexType::Unsigned, WA, PPC_REG, PPCSTATE_OFF_SPR(SPR_CTR));
+  AND(WA, WA, LogicalImm(~0x3, GPRSize::B32));
+
+#endif
   if (IsBranchWatchEnabled())
   {
     BitSet32 gpr_caller_save = BitSet32{DecodeReg(WA)};
@@ -382,9 +481,11 @@ void JitArm64::bclrx(UGeckoInstruction inst)
   bool conditional =
       (inst.BO & BO_DONT_DECREMENT_FLAG) == 0 || (inst.BO & BO_DONT_CHECK_CONDITION) == 0;
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   if ((inst.BO & BO_DONT_DECREMENT_FLAG) == 0)
     m_ctr_source_gpr = -1;
 
+#endif
   auto WA = gpr.GetScopedReg();
   Arm64GPRCache::ScopedARM64Reg WB;
   if (conditional || inst.LK)
@@ -411,6 +512,7 @@ void JitArm64::bclrx(UGeckoInstruction inst)
           JumpIfCRFieldBit(inst.BI >> 2, 3 - (inst.BI & 3), !(inst.BO_2 & BO_BRANCH_IF_TRUE));
     }
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     LoadBranchTargetFromSPR(WA, SPR_LR);
 
     if (inst.LK)
@@ -419,6 +521,16 @@ void JitArm64::bclrx(UGeckoInstruction inst)
       MOVI2R(WB, js.compilerPC + 4);
       STR(IndexType::Unsigned, WB, PPC_REG, PPCSTATE_OFF_SPR(SPR_LR));
     }
+#else
+    LDR(IndexType::Unsigned, WA, PPC_REG, PPCSTATE_OFF_SPR(SPR_LR));
+    AND(WA, WA, LogicalImm(~0x3, GPRSize::B32));
+
+    if (inst.LK)
+    {
+      MOVI2R(WB, js.compilerPC + 4);
+      STR(IndexType::Unsigned, WB, PPC_REG, PPCSTATE_OFF_SPR(SPR_LR));
+    }
+#endif
 
     gpr.Flush(conditional ? FlushMode::MaintainState : FlushMode::Full, WB);
     fpr.Flush(conditional ? FlushMode::MaintainState : FlushMode::Full, ARM64Reg::INVALID_REG);
@@ -443,6 +555,7 @@ void JitArm64::bclrx(UGeckoInstruction inst)
       }
       WriteBranchWatchDestInRegister(js.compilerPC, WA, inst, gpr_caller_save, fpr_caller_save);
     }
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     if (js.op->branchAction == PPCAnalyst::BranchAction::IdleLoop)
     {
       // make idle loops go faster
@@ -454,6 +567,18 @@ void JitArm64::bclrx(UGeckoInstruction inst)
     {
       WriteExit(WA, true, js.compilerPC + 4);
     }
+#else
+    if (js.op->branchAction == PPCAnalyst::BranchAction::IdleLoop)
+    {
+      // make idle loops go faster
+      ARM64Reg XA = EncodeRegTo64(WA);
+
+      MOVP2R(XA, &CoreTiming::GlobalIdle);
+      BLR(XA);
+
+      WriteExceptionExit(js.op->branchTo);
+    }
+#endif
     else
     {
       WriteBLRExit(WA);

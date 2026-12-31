@@ -376,6 +376,7 @@ void JitArm64::stfXX(UGeckoInstruction inst)
     regs_in_use[DecodeReg(ARM64Reg::W0)] = false;
   fprs_in_use[DecodeReg(ARM64Reg::Q0)] = false;
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   const bool gather_pipe_write =
       is_immediate && jo.optimizeGatherPipe && m_mmu.IsOptimizableGatherPipeWrite(imm_addr);
   if (!gather_pipe_write)
@@ -417,6 +418,44 @@ void JitArm64::stfXX(UGeckoInstruction inst)
                            fprs_in_use);
     }
   }
+#else
+  if (is_immediate)
+  {
+    if (jo.optimizeGatherPipe && m_mmu.IsOptimizableGatherPipeWrite(imm_addr))
+    {
+      int accessSize;
+      if (flags & BackPatchInfo::FLAG_SIZE_64)
+        accessSize = 64;
+      else
+        accessSize = 32;
+
+      LDR(IndexType::Unsigned, ARM64Reg::X2, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+
+      if (flags & BackPatchInfo::FLAG_SIZE_64)
+        m_float_emit.REV64(8, ARM64Reg::Q0, V0);
+      else if (flags & BackPatchInfo::FLAG_SIZE_32)
+        m_float_emit.REV32(8, ARM64Reg::D0, V0);
+
+      m_float_emit.STR(accessSize, IndexType::Post, accessSize == 64 ? ARM64Reg::Q0 : ARM64Reg::D0,
+                       ARM64Reg::X2, accessSize >> 3);
+
+      STR(IndexType::Unsigned, ARM64Reg::X2, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+      js.fifoBytesSinceCheck += accessSize >> 3;
+    }
+    else if (m_mmu.IsOptimizableRAMAddress(imm_addr, BackPatchInfo::GetFlagSize(flags)))
+    {
+      set_addr_reg_if_needed();
+      EmitBackpatchRoutine(flags, MemAccessMode::AlwaysFastAccess, V0, XA, regs_in_use,
+                           fprs_in_use);
+    }
+    else
+    {
+      set_addr_reg_if_needed();
+      EmitBackpatchRoutine(flags, MemAccessMode::AlwaysSlowAccess, V0, XA, regs_in_use,
+                           fprs_in_use);
+    }
+  }
+#endif
   else
   {
     set_addr_reg_if_needed();

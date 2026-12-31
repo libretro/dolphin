@@ -843,7 +843,7 @@ bool retro_load_game(const struct retro_game_info* game)
   }
 
 #if defined(__SWITCH2__)
-  Libretro::SwitchClock::Apply(Libretro::GetOption<int>(core::SWITCH2_CPU_CLOCK, 1700));
+  Libretro::SwitchClock::Apply(Libretro::GetOption<int>(retroarch_core::SWITCH2_CPU_CLOCK, 1700));
 #endif
 
   return true;

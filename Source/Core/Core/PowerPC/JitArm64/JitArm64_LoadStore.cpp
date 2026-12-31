@@ -284,6 +284,7 @@ void JitArm64::SafeStoreFromReg(s32 dest, u32 value, s32 regOffset, u32 flags, s
   if (is_immediate)
     mmio_address = m_mmu.IsOptimizableMMIOAccess(imm_addr, access_size);
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   const bool gather_pipe_write =
       is_immediate && jo.optimizeGatherPipe && m_mmu.IsOptimizableGatherPipeWrite(imm_addr);
   if (!gather_pipe_write)
@@ -315,6 +316,34 @@ void JitArm64::SafeStoreFromReg(s32 dest, u32 value, s32 regOffset, u32 flags, s
 
     js.fifoBytesSinceCheck += accessSize >> 3;
   }
+#else
+  if (is_immediate && jo.optimizeGatherPipe && m_mmu.IsOptimizableGatherPipeWrite(imm_addr))
+  {
+    int accessSize;
+    if (flags & BackPatchInfo::FLAG_SIZE_32)
+      accessSize = 32;
+    else if (flags & BackPatchInfo::FLAG_SIZE_16)
+      accessSize = 16;
+    else
+      accessSize = 8;
+
+    LDR(IndexType::Unsigned, ARM64Reg::X2, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+
+    ARM64Reg temp = ARM64Reg::W1;
+    temp = ByteswapBeforeStore(this, &m_float_emit, temp, RS, flags, true);
+
+    if (accessSize == 32)
+      STR(IndexType::Post, temp, ARM64Reg::X2, 4);
+    else if (accessSize == 16)
+      STRH(IndexType::Post, temp, ARM64Reg::X2, 2);
+    else
+      STRB(IndexType::Post, temp, ARM64Reg::X2, 1);
+
+    STR(IndexType::Unsigned, ARM64Reg::X2, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+
+    js.fifoBytesSinceCheck += accessSize >> 3;
+  }
+#endif
   else if (is_immediate && m_mmu.IsOptimizableRAMAddress(imm_addr, access_size))
   {
     set_addr_reg_if_needed();
@@ -730,7 +759,9 @@ void JitArm64::dcbx(UGeckoInstruction inst)
 
   if (make_loop)
   {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     m_ctr_source_gpr = -1;
+#endif
     gpr.Lock(loop_counter);
     gpr.BindToRegister(b, true);
 

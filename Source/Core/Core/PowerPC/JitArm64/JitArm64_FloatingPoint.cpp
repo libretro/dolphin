@@ -521,11 +521,13 @@ void JitArm64::FloatCompare(UGeckoInstruction inst, bool upper)
     AND(fpscr_reg, fpscr_reg, LogicalImm(~FPCC_MASK, GPRSize::B32));
   }
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   const Arm64GPRCache::ScopedARM64Reg temp_reg = gpr.GetScopedReg();
   Arm64GPRCache::ScopedARM64Reg fpcc_reg = ARM64Reg::INVALID_REG;
   if (fprf)
     fpcc_reg = gpr.GetScopedReg();
 
+#endif
   {
     Arm64FPRCache::ScopedARM64Reg V0Q;
     Arm64FPRCache::ScopedARM64Reg V1Q;
@@ -552,6 +554,7 @@ void JitArm64::FloatCompare(UGeckoInstruction inst, bool upper)
     m_float_emit.FCMP(VA, VB);
   }
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   const ARM64Reg XT = EncodeRegTo64(temp_reg);
   if (a != b)
   {
@@ -581,6 +584,53 @@ void JitArm64::FloatCompare(UGeckoInstruction inst, bool upper)
     CSEL(fpcc_reg, temp_reg, fpcc_reg, CC_VS);
     ORR(fpscr_reg, fpscr_reg, fpcc_reg);
   }
+#else
+  FixupBranch pNaN, pLesser, pGreater;
+  FixupBranch continue1, continue2, continue3;
+
+  if (a != b)
+  {
+    // if B > A goto Greater's jump target
+    pGreater = B(CC_GT);
+    // if B < A, goto Lesser's jump target
+    pLesser = B(CC_MI);
+  }
+
+  pNaN = B(CC_VS);
+
+  // A == B
+  MOVI2R(XA, 0);
+  if (fprf)
+    ORR(fpscr_reg, fpscr_reg, LogicalImm(PowerPC::CR_EQ << FPRF_SHIFT, GPRSize::B32));
+
+  continue1 = B();
+
+  SetJumpTarget(pNaN);
+  MOVI2R(XA, ~(1ULL << PowerPC::CR_EMU_LT_BIT));
+  if (fprf)
+    ORR(fpscr_reg, fpscr_reg, LogicalImm(PowerPC::CR_SO << FPRF_SHIFT, GPRSize::B32));
+
+  if (a != b)
+  {
+    continue2 = B();
+
+    SetJumpTarget(pGreater);
+    MOVI2R(XA, 1);
+    if (fprf)
+      ORR(fpscr_reg, fpscr_reg, LogicalImm(PowerPC::CR_GT << FPRF_SHIFT, GPRSize::B32));
+
+    continue3 = B();
+
+    SetJumpTarget(pLesser);
+    MOVI2R(XA, ~(1ULL << PowerPC::CR_EMU_SO_BIT));
+    if (fprf)
+      ORR(fpscr_reg, fpscr_reg, LogicalImm(PowerPC::CR_LT << FPRF_SHIFT, GPRSize::B32));
+
+    SetJumpTarget(continue2);
+    SetJumpTarget(continue3);
+  }
+  SetJumpTarget(continue1);
+#endif
 
   ASSERT_MSG(DYNA_REC, singles == (fpr.IsSingle(a, true) && fpr.IsSingle(b, true)),
              "Register allocation turned singles into doubles in the middle of fcmpX");
@@ -799,6 +849,7 @@ void JitArm64::ConvertSingleToDoubleLower(size_t guest_reg, ARM64Reg dest_reg, A
   // (This check unfortunately also catches zeroes)
 
   FixupBranch fast;
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   FixupBranch fast_zero;
   if (scratch_reg != ARM64Reg::INVALID_REG)
   {
@@ -818,6 +869,22 @@ void JitArm64::ConvertSingleToDoubleLower(size_t guest_reg, ARM64Reg dest_reg, A
       SetJumpTarget(slow);
     }
   }
+#else
+  if (scratch_reg != ARM64Reg::INVALID_REG)
+  {
+    m_float_emit.FABS(EncodeRegToSingle(scratch_reg), EncodeRegToSingle(src_reg));
+    m_float_emit.FCMP(EncodeRegToSingle(scratch_reg));
+    fast = B(CCFlags::CC_GT);
+
+    if (switch_to_farcode)
+    {
+      FixupBranch slow = B();
+
+      SwitchToFarCode();
+      SetJumpTarget(slow);
+    }
+  }
+#endif
 
   // If no (or if we don't have a scratch register), call the bit-exact routine
 
@@ -840,7 +907,9 @@ void JitArm64::ConvertSingleToDoubleLower(size_t guest_reg, ARM64Reg dest_reg, A
       SwitchToNearCode();
 
     SetJumpTarget(fast);
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     SetJumpTarget(fast_zero);
+#endif
 
     m_float_emit.FCVT(64, 32, EncodeRegToDouble(dest_reg), EncodeRegToDouble(src_reg));
 
@@ -867,7 +936,9 @@ void JitArm64::ConvertSingleToDoublePair(size_t guest_reg, ARM64Reg dest_reg, AR
   // (This check unfortunately also catches zeroes)
 
   FixupBranch fast;
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   FixupBranch fast_zero;
+#endif
   if (scratch_reg != ARM64Reg::INVALID_REG)
   {
     // Set each 32-bit element of scratch_reg to 0x0000'0000 or 0xFFFF'FFFF depending on whether
@@ -886,6 +957,7 @@ void JitArm64::ConvertSingleToDoublePair(size_t guest_reg, ARM64Reg dest_reg, AR
     m_float_emit.FCMP(EncodeRegToDouble(scratch_reg));
     fast = B(CCFlags::CC_VS);
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     m_float_emit.SHL(32, EncodeRegToDouble(scratch_reg), EncodeRegToDouble(src_reg), 1);
     m_float_emit.CLZ(32, EncodeRegToDouble(scratch_reg), EncodeRegToDouble(scratch_reg));
     m_float_emit.BIC(32, EncodeRegToDouble(scratch_reg), 0xE7);
@@ -902,6 +974,7 @@ void JitArm64::ConvertSingleToDoublePair(size_t guest_reg, ARM64Reg dest_reg, AR
 
     SetJumpTarget(has_denormal);
 
+#endif
     if (switch_to_farcode)
     {
       FixupBranch slow = B();
@@ -935,7 +1008,9 @@ void JitArm64::ConvertSingleToDoublePair(size_t guest_reg, ARM64Reg dest_reg, AR
       SwitchToNearCode();
 
     SetJumpTarget(fast);
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     SetJumpTarget(fast_zero);
+#endif
     m_float_emit.FCVTL(64, EncodeRegToDouble(dest_reg), EncodeRegToDouble(src_reg));
 
     SetJumpTarget(continue1);

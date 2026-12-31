@@ -264,9 +264,9 @@ void retro_run(void)
   }
 
 #if defined(__SWITCH2__)
-  if (Libretro::Options::IsUpdated(Libretro::Options::core::SWITCH2_CPU_CLOCK))
+  if (Libretro::Options::IsUpdated(Libretro::Options::retroarch_core::SWITCH2_CPU_CLOCK))
     Libretro::SwitchClock::Apply(Libretro::Options::GetCached<int>(
-        Libretro::Options::core::SWITCH2_CPU_CLOCK, 1700));
+        Libretro::Options::retroarch_core::SWITCH2_CPU_CLOCK, 1700));
 #endif
 
   if (Libretro::Options::IsUpdated(Libretro::Options::core::CPU_CLOCK_RATE))

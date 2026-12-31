@@ -347,6 +347,7 @@ protected:
                                       UGeckoInstruction inst, BitSet32 gpr_caller_save,
                                       BitSet32 fpr_caller_save);
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   void ClearSPRSources();
   void InvalidateSPRSources(BitSet32 written_gprs);
   BitSet32 GetSPRSourceGPRs() const;
@@ -356,6 +357,7 @@ protected:
   void EndGatherPipeWrite(Arm64Gen::ARM64Reg ptr);
   void FlushGatherPipePtr();
 
+#endif
   // Exits
   void
   WriteExit(u32 destination, bool LK = false, u32 exit_address_after_return = 0,
@@ -424,11 +426,13 @@ protected:
 
   JitCommon::ConstantPropagation m_constant_propagation;
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   int m_lr_source_gpr = -1;
   int m_ctr_source_gpr = -1;
 
   Arm64Gen::ARM64Reg m_gather_pipe_ptr_reg = Arm64Gen::ARM64Reg::INVALID_REG;
 
+#endif
   JitArm64BlockCache blocks{*this};
 
   Arm64Gen::ARM64FloatEmitter m_float_emit;

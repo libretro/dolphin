@@ -345,8 +345,10 @@ public:
 
   bool IsImm(size_t preg, u32 imm) const { return IsImm(preg) && GetImm(preg) == imm; }
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   bool IsInHostRegister(size_t preg) const { return GetGuestGPROpArg(preg).IsInHostRegister(); }
 
+#endif
   // Binds a guest GPR to a host register, optionally loading its value.
   //
   // preg: The guest register index.

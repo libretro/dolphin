@@ -133,7 +133,11 @@ void PerfQuery::FlushResults()
 
 bool PerfQuery::IsFlushed() const
 {
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   return m_query_count.load(std::memory_order_acquire) == 0;
+#else
+  return m_query_count.load(std::memory_order_relaxed) == 0;
+#endif
 }
 
 bool PerfQuery::CreateQueryPool()
@@ -226,7 +230,11 @@ void PerfQuery::ReadbackQueries(u32 query_count)
   }
 
   m_query_readback_pos = (m_query_readback_pos + query_count) % PERF_QUERY_BUFFER_SIZE;
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   m_query_count.fetch_sub(query_count, std::memory_order_release);
+#else
+  m_query_count.fetch_sub(query_count, std::memory_order_relaxed);
+#endif
 }
 
 void PerfQuery::PartialFlush(bool blocking)

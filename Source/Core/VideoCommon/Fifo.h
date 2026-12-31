@@ -19,10 +19,12 @@ namespace Core
 {
 class System;
 }
+#if defined(__SWITCH__) || defined(__SWITCH2__)
 namespace CommandProcessor
 {
 struct SCPFifoStruct;
 }
+#endif
 namespace CoreTiming
 {
 struct EventType;
@@ -85,6 +87,7 @@ public:
 
 private:
   void RefreshConfig();
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   void ReadDataFromFifo(u32 read_ptr, u32 len);
   void ReadDataFromFifoOnCPU(u32 read_ptr);
   int RunGpuOnCpu(int ticks);
@@ -95,6 +98,15 @@ private:
 
   static constexpr u32 FIFO_SIZE = 2 * 1024 * 1024;
   static constexpr u32 MAX_BATCH_LENGTH = 64 * 1024;
+#else
+  void ReadDataFromFifo(u32 read_ptr);
+  void ReadDataFromFifoOnCPU(u32 read_ptr);
+  int RunGpuOnCpu(int ticks);
+  int WaitForGpuThread(int ticks);
+  static void SyncGPUCallback(Core::System& system, u64 ticks, s64 cyclesLate);
+
+  static constexpr u32 FIFO_SIZE = 2 * 1024 * 1024;
+#endif
 
   Common::BlockingLoop m_gpu_mainloop;
 #ifdef __LIBRETRO__
@@ -139,7 +151,9 @@ private:
 
   std::optional<Config::ConfigChangedCallbackID> m_config_callback_id = std::nullopt;
   bool m_config_sync_gpu = false;
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   bool m_batch_fifo_reads = true;
+#endif
   int m_config_sync_gpu_max_distance = 0;
   int m_config_sync_gpu_min_distance = 0;
   float m_config_sync_gpu_overclock = 0.0f;

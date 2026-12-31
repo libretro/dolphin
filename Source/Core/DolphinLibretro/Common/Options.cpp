@@ -147,25 +147,6 @@ static struct retro_core_option_v2_definition option_defs[] = {
     },
     "1.00"
   },
-#if defined(__SWITCH2__)
-  {
-    Libretro::Options::core::SWITCH2_CPU_CLOCK,
-    "Core > Switch 2 CPU Clock",
-    "Switch 2 CPU Clock",
-    "The console's CPU clock while a game runs, unless the frontend already set it as high or higher. A higher clock gives games more speed and uses more battery. Off keeps the frontend's setting.",
-    nullptr,
-    CATEGORY_CORE,
-    {
-      { "0", "Off" },
-      { "1400", "1.4 GHz" },
-      { "1600", "1.6 GHz" },
-      { "1700", "1.7 GHz" },
-      { "1785", "1.785 GHz" },
-      { nullptr, nullptr }
-    },
-    "1700"
-  },
-#endif
   {
     Libretro::Options::core::EMULATION_SPEED,
     "Core > Emulation Speed",
@@ -1839,6 +1820,25 @@ static struct retro_core_option_v2_definition option_defs[] = {
   },
 
   // ========== RA only ==========
+#if defined(__SWITCH2__)
+  {
+    Libretro::Options::retroarch_core::SWITCH2_CPU_CLOCK,
+    "RetroArch Core > Switch 2 CPU Clock",
+    "Switch 2 CPU Clock",
+    "The console's CPU clock while a game runs, unless the frontend already set it as high or higher. A higher clock gives games more speed and uses more battery. Off keeps the frontend's setting.",
+    nullptr,
+    CATEGORY_RETROARCH_CORE,
+    {
+      { "0", "Off" },
+      { "1400", "1.4 GHz" },
+      { "1600", "1.6 GHz" },
+      { "1700", "1.7 GHz" },
+      { "1785", "1.785 GHz" },
+      { nullptr, nullptr }
+    },
+    "1700"
+  },
+#endif
   {
     Libretro::Options::retroarch_core::CHEATS_IMPORT,
     "RetroArch Core > Automatically Import Cheats into RetroArch",

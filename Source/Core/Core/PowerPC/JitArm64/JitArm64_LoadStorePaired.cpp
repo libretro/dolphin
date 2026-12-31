@@ -3,6 +3,7 @@
 
 #include "Core/PowerPC/JitArm64/Jit.h"
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
 #include <optional>
 
 #include "Common/Arm64Emitter.h"
@@ -16,6 +17,17 @@
 #include "Core/PowerPC/JitArm64/JitArm64_RegCache.h"
 #include "Core/PowerPC/JitArm64/Jit_Util.h"
 #include "Core/PowerPC/MMU.h"
+#else
+#include "Common/Arm64Emitter.h"
+#include "Common/BitSet.h"
+#include "Common/CommonTypes.h"
+#include "Common/StringUtil.h"
+
+#include "Core/Core.h"
+#include "Core/CoreTiming.h"
+#include "Core/PowerPC/Gekko.h"
+#include "Core/PowerPC/JitArm64/JitArm64_RegCache.h"
+#endif
 #include "Core/PowerPC/PPCTables.h"
 #include "Core/PowerPC/PowerPC.h"
 
@@ -115,8 +127,12 @@ void JitArm64::psq_lXX(UGeckoInstruction inst)
     LDR(EncodeRegTo64(type_reg), ARM64Reg::X30, ArithOption(EncodeRegTo64(type_reg), true));
     BLR(EncodeRegTo64(type_reg));
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
     if (jo.memcheck)
       WriteConditionalExceptionExit(EXCEPTION_DSI, ARM64Reg::W30, ARM64Reg::Q1);
+#else
+    WriteConditionalExceptionExit(EXCEPTION_DSI, ARM64Reg::W30, ARM64Reg::Q1);
+#endif
 
     m_float_emit.ORR(EncodeRegToDouble(VS), ARM64Reg::D0, ARM64Reg::D0);
   }
@@ -218,6 +234,7 @@ void JitArm64::psq_stXX(UGeckoInstruction inst)
   constexpr ARM64Reg scale_reg = ARM64Reg::W1;
   constexpr ARM64Reg addr_reg = ARM64Reg::W2;
 
+#if defined(__SWITCH__) || defined(__SWITCH2__)
   const bool early_update = !jo.memcheck;
 
   std::optional<u32> imm_addr;
@@ -332,6 +349,64 @@ void JitArm64::psq_stXX(UGeckoInstruction inst)
     if (gather_pipe_write)
       SetJumpTarget(gather_pipe_done);
   }
+#else
+  if (inst.RA || update)  // Always uses the register on update
+  {
+    if (indexed)
+      ADD(addr_reg, gpr.R(inst.RA), gpr.R(inst.RB));
+    else
+      ADDI2R(addr_reg, gpr.R(inst.RA), offset, addr_reg);
+  }
+  else
+  {
+    if (indexed)
+      MOV(addr_reg, gpr.R(inst.RB));
+    else
+      MOVI2R(addr_reg, (u32)offset);
+  }
+
+  const bool early_update = !jo.memcheck;
+  if (update && early_update)
+  {
+    gpr.BindToRegister(inst.RA, false);
+    MOV(gpr.R(inst.RA), addr_reg);
+  }
+
+  if (js.assumeNoPairedQuantize)
+  {
+    BitSet32 gprs_in_use = gpr.GetCallerSavedUsed();
+    BitSet32 fprs_in_use = fpr.GetCallerSavedUsed();
+
+    // Wipe the registers we are using as temporaries
+    gprs_in_use[DecodeReg(ARM64Reg::W1)] = false;
+    if (!update || early_update)
+      gprs_in_use[DecodeReg(ARM64Reg::W2)] = false;
+    if (!jo.fastmem)
+      gprs_in_use[DecodeReg(ARM64Reg::W0)] = false;
+
+    u32 flags = BackPatchInfo::FLAG_STORE | BackPatchInfo::FLAG_FLOAT | BackPatchInfo::FLAG_SIZE_32;
+    if (!w)
+      flags |= BackPatchInfo::FLAG_PAIR;
+
+    EmitBackpatchRoutine(flags, MemAccessMode::Auto, VS, EncodeRegTo64(addr_reg), gprs_in_use,
+                         fprs_in_use);
+  }
+  else
+  {
+    LDR(IndexType::Unsigned, scale_reg, PPC_REG, PPCSTATE_OFF_SPR(SPR_GQR0 + i));
+
+    FlushPPCStateBeforeSlowAccess(ARM64Reg::W30, ARM64Reg::Q1);
+
+    UBFM(type_reg, scale_reg, 0, 2);    // Type
+    UBFM(scale_reg, scale_reg, 8, 13);  // Scale
+
+    MOVP2R(ARM64Reg::X30, w ? single_store_quantized : paired_store_quantized);
+    LDR(EncodeRegTo64(type_reg), ARM64Reg::X30, ArithOption(EncodeRegTo64(type_reg), true));
+    BLR(EncodeRegTo64(type_reg));
+
+    WriteConditionalExceptionExit(EXCEPTION_DSI, ARM64Reg::W30, ARM64Reg::Q1);
+  }
+#endif
 
   if (update && !early_update)
   {
