@@ -567,7 +567,6 @@ void JitArm64::mtspr(UGeckoInstruction inst)
   ARM64Reg RD = gpr.IsImm(inst.RD, 0) ? ARM64Reg::WZR : gpr.R(inst.RD);
   STR(IndexType::Unsigned, RD, PPC_REG, PPCSTATE_OFF_SPR(iIndex));
 #if defined(__SWITCH__) || defined(__SWITCH2__)
-
   if (iIndex == SPR_LR)
     m_lr_source_gpr = inst.RD;
   else if (iIndex == SPR_CTR)

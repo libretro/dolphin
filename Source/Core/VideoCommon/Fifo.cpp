@@ -354,8 +354,8 @@ u32 FifoManager::GetBatchLength(const CommandProcessor::SCPFifoStruct& fifo, u32
 
   return std::max(bursts, 1u) * burst;
 }
-
 #endif
+
 // Description: Main FIFO update loop
 // Purpose: Keep the Core HW updated about the CPU-GPU distance
 void FifoManager::RunGpuLoop()

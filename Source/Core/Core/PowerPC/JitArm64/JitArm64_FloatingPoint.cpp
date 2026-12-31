@@ -526,8 +526,8 @@ void JitArm64::FloatCompare(UGeckoInstruction inst, bool upper)
   Arm64GPRCache::ScopedARM64Reg fpcc_reg = ARM64Reg::INVALID_REG;
   if (fprf)
     fpcc_reg = gpr.GetScopedReg();
-
 #endif
+
   {
     Arm64FPRCache::ScopedARM64Reg V0Q;
     Arm64FPRCache::ScopedARM64Reg V1Q;
@@ -973,8 +973,8 @@ void JitArm64::ConvertSingleToDoublePair(size_t guest_reg, ARM64Reg dest_reg, AR
     fast_zero = B(CCFlags::CC_VS);
 
     SetJumpTarget(has_denormal);
-
 #endif
+
     if (switch_to_farcode)
     {
       FixupBranch slow = B();

@@ -356,8 +356,8 @@ protected:
   Arm64Gen::ARM64Reg BeginGatherPipeWrite();
   void EndGatherPipeWrite(Arm64Gen::ARM64Reg ptr);
   void FlushGatherPipePtr();
-
 #endif
+
   // Exits
   void
   WriteExit(u32 destination, bool LK = false, u32 exit_address_after_return = 0,
@@ -431,8 +431,8 @@ protected:
   int m_ctr_source_gpr = -1;
 
   Arm64Gen::ARM64Reg m_gather_pipe_ptr_reg = Arm64Gen::ARM64Reg::INVALID_REG;
-
 #endif
+
   JitArm64BlockCache blocks{*this};
 
   Arm64Gen::ARM64FloatEmitter m_float_emit;

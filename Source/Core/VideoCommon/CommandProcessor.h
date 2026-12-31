@@ -51,8 +51,8 @@ struct SCPFifoStruct
 
 #if defined(__SWITCH__) || defined(__SWITCH2__)
   std::atomic<u32> CPRepositionCount = 0;
-
 #endif
+
   void Init();
   void DoState(PointerWrap& p);
 };

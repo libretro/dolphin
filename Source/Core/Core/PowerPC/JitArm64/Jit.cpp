@@ -93,8 +93,8 @@ static bool IsGatherPipeStoreCandidate(UGeckoInstruction inst)
     return false;
   }
 }
-
 #endif
+
 JitArm64::JitArm64(Core::System& system)
     : JitBase(system), m_float_emit(this),
       m_disassembler(HostDisassembler::Factory(HostDisassembler::Platform::aarch64))
@@ -329,8 +329,8 @@ void JitArm64::FallBackToInterpreter(UGeckoInstruction inst)
 
 #if defined(__SWITCH__) || defined(__SWITCH2__)
   ClearSPRSources();
-
 #endif
+
   // If the instruction wrote to any registers which were marked as discarded,
   // we must mark them as no longer discarded
   gpr.ResetRegisters(js.op->regsOut);
@@ -406,8 +406,8 @@ void JitArm64::Cleanup()
   ASSERT_MSG(DYNA_REC, m_gather_pipe_ptr_reg == ARM64Reg::INVALID_REG,
              "Block exit at {:08x} with the gather pipe pointer still in a register",
              js.compilerPC);
-
 #endif
+
   if (jo.optimizeGatherPipe && js.fifoBytesSinceCheck > 0)
   {
     static_assert(PPCSTATE_OFF(gather_pipe_ptr) <= 504);
@@ -460,7 +460,6 @@ void JitArm64::ResetStack()
 }
 
 #if defined(__SWITCH__) || defined(__SWITCH2__)
-#if defined(__SWITCH__) || defined(__SWITCH2__)
 void JitArm64::EmitBLRStackLimitCheck(ARM64Reg reg)
 {
   // Must not set flags: the downcount result and the host carry are live.
@@ -471,7 +470,6 @@ void JitArm64::EmitBLRStackLimitCheck(ARM64Reg reg)
   ADD(ARM64Reg::SP, reg, 0);
   SetJumpTarget(within_limit);
 }
-#endif
 
 ARM64Reg JitArm64::BeginGatherPipeWrite()
 {
@@ -506,8 +504,8 @@ void JitArm64::FlushGatherPipePtr()
   gpr.Unlock(EncodeRegTo32(m_gather_pipe_ptr_reg));
   m_gather_pipe_ptr_reg = ARM64Reg::INVALID_REG;
 }
-
 #endif
+
 void JitArm64::IntializeSpeculativeConstants()
 {
   // If the block depends on an input register which looks like a gather pipe or MMIO related
@@ -1388,8 +1386,8 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
 
     if (!IsGatherPipeStoreCandidate(op.inst))
       FlushGatherPipePtr();
-
 #endif
+
     // Skip calling UpdateLastUsed for lmw/stmw - it usually hurts more than it helps
     if (op.inst.OPCD != 46 && op.inst.OPCD != 47)
       gpr.UpdateLastUsed(op.regsIn | op.regsOut);

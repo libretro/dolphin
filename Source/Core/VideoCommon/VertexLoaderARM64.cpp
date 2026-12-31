@@ -28,13 +28,9 @@ constexpr ARM64Reg arraybase_reg = ARM64Reg::X10;
 constexpr ARM64Reg scale_reg = ARM64Reg::X9;
 
 #if defined(__SWITCH__) || defined(__SWITCH2__)
-#if defined(__SWITCH__) || defined(__SWITCH2__)
 constexpr bool HOIST_ARRAY_REGS = true;
-#else
-constexpr bool HOIST_ARRAY_REGS = false;
 #endif
 
-#endif
 static constexpr int GetLoadSize(int load_bytes)
 {
   if (load_bytes == 1)

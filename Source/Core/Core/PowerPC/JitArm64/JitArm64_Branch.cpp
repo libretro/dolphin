@@ -294,8 +294,8 @@ void JitArm64::bcx(UGeckoInstruction inst)
     m_lr_source_gpr = -1;
   if ((inst.BO & BO_DONT_DECREMENT_FLAG) == 0)
     m_ctr_source_gpr = -1;
-
 #endif
+
   Arm64GPRCache::ScopedARM64Reg WA = ARM64Reg::INVALID_REG;
   if ((inst.BO & BO_DONT_DECREMENT_FLAG) == 0 || inst.LK ||
       js.op->branchAction != PPCAnalyst::BranchAction::Follow)
@@ -443,7 +443,6 @@ void JitArm64::bcctrx(UGeckoInstruction inst)
     MOVI2R(WB, js.compilerPC + 4);
     STR(IndexType::Unsigned, WB, PPC_REG, PPCSTATE_OFF_SPR(SPR_LR));
   }
-
 #else
   gpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
   fpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG);
@@ -460,8 +459,8 @@ void JitArm64::bcctrx(UGeckoInstruction inst)
 
   LDR(IndexType::Unsigned, WA, PPC_REG, PPCSTATE_OFF_SPR(SPR_CTR));
   AND(WA, WA, LogicalImm(~0x3, GPRSize::B32));
-
 #endif
+
   if (IsBranchWatchEnabled())
   {
     BitSet32 gpr_caller_save = BitSet32{DecodeReg(WA)};
@@ -484,8 +483,8 @@ void JitArm64::bclrx(UGeckoInstruction inst)
 #if defined(__SWITCH__) || defined(__SWITCH2__)
   if ((inst.BO & BO_DONT_DECREMENT_FLAG) == 0)
     m_ctr_source_gpr = -1;
-
 #endif
+
   auto WA = gpr.GetScopedReg();
   Arm64GPRCache::ScopedARM64Reg WB;
   if (conditional || inst.LK)

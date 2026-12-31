@@ -48,8 +48,8 @@ static MMIO::WriteHandlingMethod<u16>* RepositioningWrite(u16* ptr, u16 wmask)
     fifo.CPRepositionCount.fetch_add(1, std::memory_order_seq_cst);
   });
 }
-
 #endif
+
 static void UpdateInterrupts_Wrapper(Core::System& system, u64 userdata, s64 cyclesLate)
 {
   system.GetCommandProcessor().UpdateInterrupts(userdata);

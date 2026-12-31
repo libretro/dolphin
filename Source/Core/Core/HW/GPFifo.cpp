@@ -107,7 +107,6 @@ void GPFifoManager::UpdateGatherPipe()
 
   if (processed != 0)
     system.GetCommandProcessor().GatherPipeBursted(static_cast<u32>(processed / GATHER_PIPE_SIZE));
-
 #else
   for (processed = 0; pipe_count >= GATHER_PIPE_SIZE; processed += GATHER_PIPE_SIZE)
   {
@@ -124,8 +123,8 @@ void GPFifoManager::UpdateGatherPipe()
 
     system.GetCommandProcessor().GatherPipeBursted();
   }
-
 #endif
+
   // move back the spill bytes
   memmove(m_gather_pipe, m_gather_pipe + processed, pipe_count);
   SetGatherPipeCount(pipe_count);

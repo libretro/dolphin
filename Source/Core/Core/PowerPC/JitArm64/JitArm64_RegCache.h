@@ -347,8 +347,8 @@ public:
 
 #if defined(__SWITCH__) || defined(__SWITCH2__)
   bool IsInHostRegister(size_t preg) const { return GetGuestGPROpArg(preg).IsInHostRegister(); }
-
 #endif
+
   // Binds a guest GPR to a host register, optionally loading its value.
   //
   // preg: The guest register index.
